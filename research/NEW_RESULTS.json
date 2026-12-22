@@ -1,0 +1,109 @@
+{
+  "as_of": "2026-12-22",
+  "units": "USD per matched barrel except crude hedge",
+  "spot": {
+    "period": "2020–2026-12-11",
+    "weeks": 362,
+    "turnover_cost": 0.15,
+    "gasoline": [
+      {
+        "lag": 1,
+        "net": 87.3,
+        "sharpe": 0.2859
+      },
+      {
+        "lag": 2,
+        "net": 129.258,
+        "sharpe": 0.431,
+        "drawdown": -71.364,
+        "doubled_cost_net": 119.958
+      },
+      {
+        "lag": 3,
+        "net": 103.89,
+        "sharpe": 0.3444
+      }
+    ],
+    "gulf": [
+      {
+        "lag": 1,
+        "net": 144.042,
+        "sharpe": 0.6279
+      },
+      {
+        "lag": 2,
+        "net": -73.35,
+        "sharpe": -0.3196
+      },
+      {
+        "lag": 3,
+        "net": -114.006,
+        "sharpe": -0.4847
+      }
+    ]
+  },
+  "futures": {
+    "period": "2020–2024-04-05",
+    "weeks": 223,
+    "turnover_cost": 0.15,
+    "ho_rb": [
+      {
+        "lag": 1,
+        "net": 6.19,
+        "sharpe": 0.053,
+        "drawdown": -37.57
+      },
+      {
+        "lag": 2,
+        "net": 20.51,
+        "sharpe": 0.178,
+        "drawdown": -37.57,
+        "doubled_cost_net": 8.51
+      },
+      {
+        "lag": 3,
+        "net": 5.15,
+        "sharpe": 0.046,
+        "drawdown": -45.47
+      }
+    ]
+  },
+  "dynamic_hedge": {
+    "period": "2020–2026-12-15",
+    "cost_each_leg": 0.001,
+    "diesel_barrels": 250,
+    "starting_usd": 100000,
+    "results": {
+      "WTI_fixed": {
+        "pnl": -378,
+        "sharpe": -0.005,
+        "drawdown_pct": -25.44
+      },
+      "WTI_OLS": {
+        "pnl": 5779,
+        "sharpe": 0.073,
+        "drawdown_pct": -20.09
+      },
+      "WTI_OLS_veto": {
+        "pnl": 2937,
+        "sharpe": 0.046,
+        "drawdown_pct": -14.24
+      },
+      "Brent_fixed": {
+        "pnl": 12200,
+        "sharpe": 0.16,
+        "drawdown_pct": -20.78
+      },
+      "Brent_OLS": {
+        "pnl": 3108,
+        "sharpe": 0.04,
+        "drawdown_pct": -22.13
+      },
+      "Brent_OLS_veto": {
+        "pnl": 5250,
+        "sharpe": 0.088,
+        "drawdown_pct": -16.15
+      }
+    }
+  }
+}

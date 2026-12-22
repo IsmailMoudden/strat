@@ -1,0 +1,398 @@
+[
+  {
+    "lag_prints": 2,
+    "cost_usd_per_position_unit_turnover": 0.15,
+    "strategies": {
+      "long_crack": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": 31.188,
+        "annualized_sharpe": 0.07542,
+        "worst_drawdown_usd_per_bbl_unit": -102.856,
+        "net_by_year": {
+          "2020": -9.97,
+          "2021": 9.364,
+          "2022": 32.132,
+          "2023": -18.698,
+          "2024": -11.612,
+          "2025": 6.836,
+          "2026": 23.136
+        }
+      },
+      "trend20": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": -48.772,
+        "annualized_sharpe": -0.11791,
+        "worst_drawdown_usd_per_bbl_unit": -233.39,
+        "net_by_year": {
+          "2020": 77.974,
+          "2021": -3.148,
+          "2022": -83.216,
+          "2023": -14.566,
+          "2024": -12.652,
+          "2025": -15.256,
+          "2026": 2.092
+        }
+      },
+      "trend60": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": -76.848,
+        "annualized_sharpe": -0.18563,
+        "worst_drawdown_usd_per_bbl_unit": -146.76,
+        "net_by_year": {
+          "2020": -132.17,
+          "2021": 1.484,
+          "2022": 35.828,
+          "2023": 21.394,
+          "2024": -5.824,
+          "2025": -7.316,
+          "2026": 9.756
+        }
+      },
+      "reversal60": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": -25.3,
+        "annualized_sharpe": -0.08786,
+        "worst_drawdown_usd_per_bbl_unit": -77.554,
+        "net_by_year": {
+          "2020": 4.912,
+          "2021": -7.852,
+          "2022": 36.238,
+          "2023": -4.982,
+          "2024": -0.724,
+          "2025": -10.224,
+          "2026": -42.668
+        }
+      }
+    }
+  },
+  {
+    "lag_prints": 2,
+    "cost_usd_per_position_unit_turnover": 0.3,
+    "strategies": {
+      "long_crack": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": 30.888,
+        "annualized_sharpe": 0.07469,
+        "worst_drawdown_usd_per_bbl_unit": -102.856,
+        "net_by_year": {
+          "2020": -10.12,
+          "2021": 9.364,
+          "2022": 32.132,
+          "2023": -18.698,
+          "2024": -11.612,
+          "2025": 6.836,
+          "2026": 22.986
+        }
+      },
+      "trend20": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": -97.372,
+        "annualized_sharpe": -0.23523,
+        "worst_drawdown_usd_per_bbl_unit": -263.39,
+        "net_by_year": {
+          "2020": 70.024,
+          "2021": -10.348,
+          "2022": -89.216,
+          "2023": -22.066,
+          "2024": -18.052,
+          "2025": -24.256,
+          "2026": -3.458
+        }
+      },
+      "trend60": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": -107.748,
+        "annualized_sharpe": -0.25989,
+        "worst_drawdown_usd_per_bbl_unit": -166.252,
+        "net_by_year": {
+          "2020": -136.22,
+          "2021": -3.016,
+          "2022": 29.228,
+          "2023": 18.394,
+          "2024": -10.924,
+          "2025": -12.416,
+          "2026": 7.206
+        }
+      },
+      "reversal60": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": -58.9,
+        "annualized_sharpe": -0.20454,
+        "worst_drawdown_usd_per_bbl_unit": -93.154,
+        "net_by_year": {
+          "2020": 0.562,
+          "2021": -11.002,
+          "2022": 30.538,
+          "2023": -10.232,
+          "2024": -7.474,
+          "2025": -13.824,
+          "2026": -47.468
+        }
+      }
+    }
+  },
+  {
+    "lag_prints": 5,
+    "cost_usd_per_position_unit_turnover": 0.15,
+    "strategies": {
+      "long_crack": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": 31.188,
+        "annualized_sharpe": 0.07542,
+        "worst_drawdown_usd_per_bbl_unit": -102.856,
+        "net_by_year": {
+          "2020": -9.97,
+          "2021": 9.364,
+          "2022": 32.132,
+          "2023": -18.698,
+          "2024": -11.612,
+          "2025": 6.836,
+          "2026": 23.136
+        }
+      },
+      "trend20": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": 27.116,
+        "annualized_sharpe": 0.06563,
+        "worst_drawdown_usd_per_bbl_unit": -195.802,
+        "net_by_year": {
+          "2020": -15.398,
+          "2021": -4.448,
+          "2022": -123.424,
+          "2023": 30.406,
+          "2024": -8.964,
+          "2025": 5.472,
+          "2026": 143.472
+        }
+      },
+      "trend60": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": -20.5,
+        "annualized_sharpe": -0.04957,
+        "worst_drawdown_usd_per_bbl_unit": -132.982,
+        "net_by_year": {
+          "2020": -14.746,
+          "2021": -2.944,
+          "2022": -14.504,
+          "2023": 36.834,
+          "2024": 1.684,
+          "2025": -5.784,
+          "2026": -21.04
+        }
+      },
+      "reversal60": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": 7.086,
+        "annualized_sharpe": 0.02561,
+        "worst_drawdown_usd_per_bbl_unit": -79.364,
+        "net_by_year": {
+          "2020": 1.706,
+          "2021": -1.472,
+          "2022": 51.172,
+          "2023": -10.026,
+          "2024": -2.89,
+          "2025": -1.186,
+          "2026": -30.218
+        }
+      }
+    }
+  },
+  {
+    "lag_prints": 5,
+    "cost_usd_per_position_unit_turnover": 0.3,
+    "strategies": {
+      "long_crack": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": 30.888,
+        "annualized_sharpe": 0.07469,
+        "worst_drawdown_usd_per_bbl_unit": -102.856,
+        "net_by_year": {
+          "2020": -10.12,
+          "2021": 9.364,
+          "2022": 32.132,
+          "2023": -18.698,
+          "2024": -11.612,
+          "2025": 6.836,
+          "2026": 22.986
+        }
+      },
+      "trend20": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": -22.084,
+        "annualized_sharpe": -0.05346,
+        "worst_drawdown_usd_per_bbl_unit": -214.402,
+        "net_by_year": {
+          "2020": -23.948,
+          "2021": -11.648,
+          "2022": -129.124,
+          "2023": 22.606,
+          "2024": -14.064,
+          "2025": -3.828,
+          "2026": 137.922
+        }
+      },
+      "trend60": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": -51.4,
+        "annualized_sharpe": -0.12424,
+        "worst_drawdown_usd_per_bbl_unit": -153.382,
+        "net_by_year": {
+          "2020": -18.796,
+          "2021": -7.144,
+          "2022": -21.404,
+          "2023": 33.834,
+          "2024": -3.416,
+          "2025": -10.884,
+          "2026": -23.59
+        }
+      },
+      "reversal60": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": -26.514,
+        "annualized_sharpe": -0.09571,
+        "worst_drawdown_usd_per_bbl_unit": -97.664,
+        "net_by_year": {
+          "2020": -2.644,
+          "2021": -4.622,
+          "2022": 45.472,
+          "2023": -15.126,
+          "2024": -9.79,
+          "2025": -4.786,
+          "2026": -35.018
+        }
+      }
+    }
+  },
+  {
+    "lag_prints": 10,
+    "cost_usd_per_position_unit_turnover": 0.15,
+    "strategies": {
+      "long_crack": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": 31.188,
+        "annualized_sharpe": 0.07542,
+        "worst_drawdown_usd_per_bbl_unit": -102.856,
+        "net_by_year": {
+          "2020": -9.97,
+          "2021": 9.364,
+          "2022": 32.132,
+          "2023": -18.698,
+          "2024": -11.612,
+          "2025": 6.836,
+          "2026": 23.136
+        }
+      },
+      "trend20": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": -134.896,
+        "annualized_sharpe": -0.32563,
+        "worst_drawdown_usd_per_bbl_unit": -181.38,
+        "net_by_year": {
+          "2020": -93.59,
+          "2021": -8.576,
+          "2022": 3.396,
+          "2023": -20.078,
+          "2024": -5.964,
+          "2025": -39.78,
+          "2026": 29.696
+        }
+      },
+      "trend60": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": -126.496,
+        "annualized_sharpe": -0.30599,
+        "worst_drawdown_usd_per_bbl_unit": -241.184,
+        "net_by_year": {
+          "2020": 2.63,
+          "2021": -0.076,
+          "2022": -116.832,
+          "2023": 31.862,
+          "2024": 3.436,
+          "2025": -14.016,
+          "2026": -33.5
+        }
+      },
+      "reversal60": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": -10.948,
+        "annualized_sharpe": -0.04503,
+        "worst_drawdown_usd_per_bbl_unit": -102.844,
+        "net_by_year": {
+          "2020": -15.73,
+          "2021": 2.822,
+          "2022": 35.354,
+          "2023": -12.122,
+          "2024": -10.328,
+          "2025": 0.954,
+          "2026": -11.898
+        }
+      }
+    }
+  },
+  {
+    "lag_prints": 10,
+    "cost_usd_per_position_unit_turnover": 0.3,
+    "strategies": {
+      "long_crack": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": 30.888,
+        "annualized_sharpe": 0.07469,
+        "worst_drawdown_usd_per_bbl_unit": -102.856,
+        "net_by_year": {
+          "2020": -10.12,
+          "2021": 9.364,
+          "2022": 32.132,
+          "2023": -18.698,
+          "2024": -11.612,
+          "2025": 6.836,
+          "2026": 22.986
+        }
+      },
+      "trend20": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": -184.396,
+        "annualized_sharpe": -0.44407,
+        "worst_drawdown_usd_per_bbl_unit": -223.392,
+        "net_by_year": {
+          "2020": -102.44,
+          "2021": -15.776,
+          "2022": -2.304,
+          "2023": -27.878,
+          "2024": -10.764,
+          "2025": -49.38,
+          "2026": 24.146
+        }
+      },
+      "trend60": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": -157.396,
+        "annualized_sharpe": -0.38071,
+        "worst_drawdown_usd_per_bbl_unit": -262.184,
+        "net_by_year": {
+          "2020": -1.42,
+          "2021": -4.276,
+          "2022": -123.432,
+          "2023": 28.562,
+          "2024": -1.664,
+          "2025": -18.516,
+          "2026": -36.65
+        }
+      },
+      "reversal60": {
+        "n": 1737,
+        "net_usd_per_bbl_unit": -44.548,
+        "annualized_sharpe": -0.18307,
+        "worst_drawdown_usd_per_bbl_unit": -112.464,
+        "net_by_year": {
+          "2020": -20.08,
+          "2021": -0.328,
+          "2022": 29.654,
+          "2023": -16.772,
+          "2024": -17.678,
+          "2025": -2.646,
+          "2026": -16.698
+        }
+      }
+    }
+  }
+]
