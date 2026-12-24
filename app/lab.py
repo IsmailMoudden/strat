@@ -196,7 +196,7 @@ def page_trade():
         m[1].metric("Max profit $", "unbounded" if summ.get("unbounded_upside") else f"{summ.get('max_profit', 0):,.0f}")
         m[2].metric("Max loss $", "unbounded" if summ.get("unbounded_downside") else f"{summ.get('max_loss', 0):,.0f}")
         m[3].metric("Breakevens", ", ".join(f"{b:.2f}" for b in summ.get("breakevens", [])) or "-")
-        pop = summ.get("prob_profit")
+        pop = summ.get("probability_of_profit")
         m[4].metric("P(profit) lognormal", f"{pop:.0%}" if pop is not None else "-")
         st.dataframe(table.round(4), use_container_width=True)
 
@@ -265,7 +265,7 @@ def page_trade():
             ss["bt"] = res
         res = ss.get("bt")
         if res is not None:
-            st.plotly_chart(line(res.equity.cumsum() if res.equity.abs().max() > 0 else res.equity,
+            st.plotly_chart(line(res.equity,
                                  "Cumulative model P&L ($)"), use_container_width=True)
             if len(res.trades):
                 st.plotly_chart(go.Figure(go.Histogram(x=res.trades["pnl"], nbinsx=40)).update_layout(

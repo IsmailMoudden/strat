@@ -200,8 +200,8 @@ def backtest(s: LabSession, years: int = 10, hold_days: int = 0, iv_rv_ratio: fl
 
 def monitor_flags(s: LabSession) -> str:
     """Current statistical flags on cracks and spreads (z-scores, seasonality, vol regime, outliers)."""
-    from energylab.monitor import scan
     from energylab.lab import spread_frame
+    from energylab.monitor import scan
 
     spreads = spread_frame()
     flags = scan(spreads)
