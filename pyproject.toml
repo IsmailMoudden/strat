@@ -42,7 +42,7 @@ markers = ["network: test needs internet access (deselected in CI with -m 'not n
 [tool.ruff]
 line-length = 110
 target-version = "py311"
-extend-exclude = ["research"]
+extend-exclude = ["research", "tests/test_research.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
