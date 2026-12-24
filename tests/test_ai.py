@@ -92,3 +92,12 @@ def test_analyze_with_fake_client(session):
     assert res.report.startswith("## Verdict") and res.tool_calls[0]["name"] == "trade_analytics"
     assert "Français" in fm.kwargs["system"] and fm.kwargs["output_config"]["effort"] == analyst.EFFORT
     assert "valuation" in session.artefacts
+
+
+def test_mcp_server_registers_tools():
+    import asyncio
+
+    from energylab.mcp_server import build_server
+
+    names = {t.name for t in asyncio.run(build_server().list_tools())}
+    assert {"trade_analytics", "backtest", "vol_surface", "market_snapshot"} <= names
