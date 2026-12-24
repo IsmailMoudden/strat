@@ -6,6 +6,7 @@ import hashlib
 import html
 import logging
 import re
+from concurrent.futures import ThreadPoolExecutor
 
 import feedparser
 import pandas as pd
@@ -79,33 +80,43 @@ def _collect(query: str, days: int, max_items: int) -> pd.DataFrame:
     rows: list[dict] = []
     ok = 0
     terms = query_terms(query)
-    if terms:
+    def gdelt() -> list[dict] | None:
         try:
             resp = _http.get(
                 GDELT_URL,
                 {"query": gdelt_query(query), "mode": "artlist", "format": "json", "sort": "datedesc",
                  "timespan": f"{days}d", "maxrecords": min(max(max_items, 1), 250)},
-                retries=2, backoff=6.0,  # GDELT asks for one request per 5 seconds
+                timeout=15.0, retries=0,  # GDELT throttles hard (1 req / 5 s); RSS covers the gap
             )
             try:
                 payload = resp.json()
             except ValueError as e:  # errors (bad query syntax, throttling) come back as plain text
                 raise _http.DataError(f"non-JSON answer: {resp.text.strip()[:120]}") from e
-            rows += parse_gdelt(payload)
-            ok += 1
+            return parse_gdelt(payload)
         except _http.DataError as e:
             log.warning("GDELT unavailable: %s", e)
-    for source, url in FEEDS.items():
+            return None
+
+    def feed(source: str, url: str) -> list[dict] | None:
         try:
-            items = parse_rss(_http.get(url, timeout=20.0, retries=1).content, source)
+            items = parse_rss(_http.get(url, timeout=10.0, retries=0).content, source)
         except _http.DataError as e:
             log.warning("feed %s unavailable: %s", source, e)
-            continue
-        ok += 1
+            return None
+        out = []
         for r in items:
             words = set(re.findall(r"[a-z0-9]+", f"{r['title']} {r['summary']}".lower()))
             if not terms or words.intersection(terms):
-                rows.append(r)
+                out.append(r)
+        return out
+
+    with ThreadPoolExecutor(max_workers=len(FEEDS) + 1) as pool:  # sources in parallel
+        futures = ([pool.submit(gdelt)] if terms else []) + [pool.submit(feed, s, u) for s, u in FEEDS.items()]
+        for f in futures:
+            res = f.result()
+            if res is not None:
+                ok += 1
+                rows += res
     if not ok:
         raise _http.DataError("no news source reachable")
     if not rows:

@@ -59,3 +59,21 @@ def curve_spreads(snap: MarketSnapshot) -> pd.DataFrame:
         for a, b in zip(codes, codes[1:], strict=False):
             rows.append({"product": sym, "spread": f"{a}-{b}", "value": snap.forwards[a] - snap.forwards[b]})
     return pd.DataFrame(rows)
+
+
+# Default smile when no option quotes exist: quadratic in k = ln(K/F)/sqrt(T) around the proxy ATM vol.
+# Crude/products usually carry put skew; NG carries call skew (winter upside risk).
+DEFAULT_SKEW = {"CL": -0.10, "BZ": -0.10, "HO": -0.08, "RB": -0.08, "NG": 0.08, "TTF": 0.08}
+DEFAULT_CURVATURE = 0.25
+
+
+def default_surfaces(snap: MarketSnapshot) -> dict:
+    """One ParametricSurface per contract with a proxy ATM vol (keys = contract codes)."""
+    from energylab.volsurface import ParametricSurface
+
+    out = {}
+    for code, vol in snap.atm_vols.items():
+        if vol and vol > 0:
+            out[code] = ParametricSurface(float(vol), skew=DEFAULT_SKEW.get(code[:-3], -0.08),
+                                          curvature=DEFAULT_CURVATURE)
+    return out

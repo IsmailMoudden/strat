@@ -82,10 +82,10 @@ def page_data():
     c1.caption(f"{p.name} · {p.unit} · {p.multiplier:g} per lot")
     try:
         hist = load_history(p.yahoo_continuous)
-        c2.plotly_chart(line(hist["close"].rename(sym), f"{sym} front-month (continuous)"), use_container_width=True)
+        c2.plotly_chart(line(hist["close"].rename(sym), f"{sym} front-month (continuous)"), width="stretch")
         r = np.log(hist["close"]).diff()
         rv = pd.DataFrame({f"RV{n}": r.rolling(n).std() * np.sqrt(252) for n in (22, 66, 252)})
-        c2.plotly_chart(line(rv.tail(756), "Realized vol (annualised)", 260), use_container_width=True)
+        c2.plotly_chart(line(rv.tail(756), "Realized vol (annualised)", 260), width="stretch")
     except Exception as e:
         c2.error(f"history unavailable: {e}")
     try:
@@ -99,7 +99,7 @@ def page_data():
                                          yaxis="y2", mode="lines+markers"))
                 fig.update_layout(yaxis2=dict(overlaying="y", side="right", title="vol %"))
             fig.update_layout(title=f"{sym} forward curve · {snap.asof}", height=320)
-            c1.plotly_chart(fig, use_container_width=True)
+            c1.plotly_chart(fig, width="stretch")
             with c1.expander("Snapshot notes"):
                 for n in snap.notes:
                     st.write("·", n)
@@ -109,7 +109,7 @@ def page_data():
         cot = load_cot(sym)
         cols = [c for c in ("mm_net", "prod_net", "swap_net") if c in cot]
         if cols:
-            st.plotly_chart(line(cot[cols], f"{sym} CFTC positioning (net lots)", 280), use_container_width=True)
+            st.plotly_chart(line(cot[cols], f"{sym} CFTC positioning (net lots)", 280), width="stretch")
     except Exception as e:
         st.info(f"COT unavailable for {sym}: {e}")
     with st.expander("News"):
@@ -166,7 +166,7 @@ def page_trade():
         for a in ss.get("assumptions", []):
             st.caption(f"assumption: {a}")
         st.caption("Contracts available: " + ", ".join(sorted(snap.forwards)[:40]))
-        legs_df = st.data_editor(ss.get("legs_df", DEFAULT_LEGS), num_rows="dynamic", use_container_width=True,
+        legs_df = st.data_editor(ss.get("legs_df", DEFAULT_LEGS), num_rows="dynamic", width="stretch",
                                  column_config={"kind": st.column_config.SelectboxColumn(options=["call", "put", "future"]),
                                                 "vol": st.column_config.NumberColumn(help="optional implied vol override, %")})
         name = st.text_input("Name", value=getattr(ss.get("trade"), "name", "my trade"))
@@ -182,10 +182,12 @@ def page_trade():
         right.info("Describe a trade or enter legs, then Analyze.")
         return
     from energylab.analytics import greek_ladder, payoff_at_expiry, scenario_grid, trade_summary, value_trade
+    from energylab.lab import default_surfaces
 
+    surf_map = default_surfaces(snap)
     try:
-        table = value_trade(trade, snap)
-        summ = trade_summary(trade, snap)
+        table = value_trade(trade, snap, surf_map)
+        summ = trade_summary(trade, snap, surf_map)
     except Exception as e:
         right.error(f"valuation failed: {e}")
         return
@@ -198,14 +200,14 @@ def page_trade():
         m[3].metric("Breakevens", ", ".join(f"{b:.2f}" for b in summ.get("breakevens", [])) or "-")
         pop = summ.get("probability_of_profit")
         m[4].metric("P(profit) lognormal", f"{pop:.0%}" if pop is not None else "-")
-        st.dataframe(table.round(4), use_container_width=True)
+        st.dataframe(table.round(4), width="stretch")
 
     tabs = st.tabs(["Payoff", "Scenarios", "Greeks", "Vol smile", "Backtest", "AI analyst"])
     shifts = np.linspace(-0.3, 0.3, 121)
     with tabs[0]:
-        pe = payoff_at_expiry(trade, snap, spot_shifts=shifts)
+        pe = payoff_at_expiry(trade, snap, spot_shifts=shifts, surface=surf_map)
         days_mid = max((trade.first_expiry - snap.asof).days // 2, 1)
-        g = scenario_grid(trade, snap, spot_shifts=shifts, days_forward=(0, days_mid))
+        g = scenario_grid(trade, snap, surf_map, spot_shifts=shifts, days_forward=(0, days_mid))
         fig = go.Figure()
         fig.add_trace(go.Scatter(x=pe["underlying_price"], y=pe["pnl_vs_mark"], name="at expiry", line=dict(width=3)))
         F0 = snap.forwards[trade.legs[0].contract]
@@ -215,23 +217,23 @@ def page_trade():
         fig.add_hline(y=0, line_color="grey")
         fig.add_vline(x=F0, line_dash="dash", annotation_text="F")
         fig.update_layout(height=430, xaxis_title=f"{trade.legs[0].contract} price", yaxis_title="P&L $")
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
     with tabs[1]:
         vols = np.array([-0.10, -0.05, 0.0, 0.05, 0.10])
-        sg = scenario_grid(trade, snap, spot_shifts=np.linspace(-0.2, 0.2, 17), vol_shifts=vols, days_forward=(0,))
+        sg = scenario_grid(trade, snap, surf_map, spot_shifts=np.linspace(-0.2, 0.2, 17), vol_shifts=vols, days_forward=(0,))
         hm = sg.pivot_table(index="vol_shift", columns="spot_shift", values="pnl")
         fig = go.Figure(go.Heatmap(z=hm.values, x=[f"{c:+.0%}" for c in hm.columns], y=[f"{v * 100:+.0f}pt" for v in hm.index],
                                    colorscale="RdYlGn", zmid=0, text=np.round(hm.values / 1000, 1), texttemplate="%{text}k"))
         fig.update_layout(height=420, xaxis_title="futures move", yaxis_title="vol shift")
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
         dd = st.slider("Days forward", 0, max((trade.last_expiry - snap.asof).days, 1), 0)
-        tg = scenario_grid(trade, snap, spot_shifts=np.linspace(-0.2, 0.2, 9), vol_shifts=vols, days_forward=(dd,))
-        st.dataframe(tg.pivot_table(index="vol_shift", columns="spot_shift", values="pnl").round(0), use_container_width=True)
+        tg = scenario_grid(trade, snap, surf_map, spot_shifts=np.linspace(-0.2, 0.2, 9), vol_shifts=vols, days_forward=(dd,))
+        st.dataframe(tg.pivot_table(index="vol_shift", columns="spot_shift", values="pnl").round(0), width="stretch")
     with tabs[2]:
-        gl = greek_ladder(trade, snap, spot_shifts=np.linspace(-0.25, 0.25, 51))
+        gl = greek_ladder(trade, snap, surf_map, spot_shifts=np.linspace(-0.25, 0.25, 51))
         greek = st.selectbox("Greek", [c for c in gl.columns if c not in ("spot_shift", "underlying_price")])
         xcol = "underlying_price" if "underlying_price" in gl else "spot_shift"
-        st.plotly_chart(line(gl.set_index(xcol)[[greek]], f"{greek} ladder ($)"), use_container_width=True)
+        st.plotly_chart(line(gl.set_index(xcol)[[greek]], f"{greek} ladder ($)"), width="stretch")
     with tabs[3]:
         from energylab.contracts import year_fraction
         from energylab.volsurface import FlatSurface, skew_metrics, smile_table
@@ -240,16 +242,16 @@ def page_trade():
         F = snap.forwards[contract]
         opt_legs = [lg for lg in trade.legs if lg.contract == contract and lg.kind != "future"]
         T = max(year_fraction(snap.asof, (opt_legs or trade.legs)[0].expiry), 1 / 365)
-        surf = ss.get("surfaces", {}).get(contract) or FlatSurface(snap.atm_vols.get(contract, 0.3))
+        surf = surf_map.get(contract) or FlatSurface(snap.atm_vols.get(contract, 0.3))
         sm = smile_table(surf, F, T, n=41, width=0.4)
         fig = go.Figure(go.Scatter(x=sm["strike"], y=sm["vol"] * 100, mode="lines", name="smile"))
         for lg in opt_legs:
             fig.add_vline(x=lg.strike, line_dash="dot", annotation_text=lg.label())
         fig.update_layout(height=380, xaxis_title="strike", yaxis_title="vol %", title=surf.describe().get("source", ""))
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
         st.json(skew_metrics(surf, F, T))
-        st.caption("Exchange options-on-futures quotes are not free: the smile is a parametric proxy around the "
-                   "proxy ATM vol unless you enter vols per leg.")
+        st.caption("Exchange options-on-futures quotes are not free: the smile is a parametric proxy (default "
+                   "skew per product) around the realized-vol ATM proxy, unless you enter vols per leg.")
     with tabs[4]:
         c = st.columns(4)
         years = c[0].slider("Years", 2, 20, 10)
@@ -266,10 +268,10 @@ def page_trade():
         res = ss.get("bt")
         if res is not None:
             st.plotly_chart(line(res.equity,
-                                 "Cumulative model P&L ($)"), use_container_width=True)
+                                 "Cumulative model P&L ($)"), width="stretch")
             if len(res.trades):
                 st.plotly_chart(go.Figure(go.Histogram(x=res.trades["pnl"], nbinsx=40)).update_layout(
-                    title="P&L per entry ($)", height=300), use_container_width=True)
+                    title="P&L per entry ($)", height=300), width="stretch")
             st.json(res.stats)
             for a in res.assumptions:
                 st.caption("· " + a)
@@ -322,9 +324,9 @@ def page_monitor():
     col = st.selectbox("Spread", list(sp.columns))
     s = sp[col].dropna()
     c1, c2 = st.columns(2)
-    c1.plotly_chart(line(s.tail(1500), col), use_container_width=True)
+    c1.plotly_chart(line(s.tail(1500), col), width="stretch")
     z = pd.DataFrame({"rolling z (252d)": stats.rolling_z(s, 252), "seasonal z (5y)": stats.seasonal_z(s)})
-    c2.plotly_chart(line(z.tail(1500), "z-scores"), use_container_width=True)
+    c2.plotly_chart(line(z.tail(1500), "z-scores"), width="stretch")
     m = st.columns(4)
     hl = stats.half_life(s.tail(756))
     m[0].metric("Half-life (3y)", f"{hl:.0f} d" if np.isfinite(hl) else "n/a")
@@ -344,11 +346,11 @@ def page_monitor():
             idx = lab[lab == k].index
             fig.add_trace(go.Scatter(x=idx, y=series.reindex(idx), mode="markers", marker=dict(size=3), name=f"regime {int(k)}"))
         fig.update_layout(title="Volatility regimes (causal GMM)", height=360)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
         feats = pd.DataFrame({"ret": rets, "absret": rets.abs(), "vol20": rets.rolling(20).std()}).dropna()
         an = ml.anomalies(feats)
         st.plotly_chart(line(an.tail(1000).rename("anomaly score"), "Anomaly score (causal IsolationForest)", 260),
-                        use_container_width=True)
+                        width="stretch")
         if base not in sp:
             hf = ml.har_forecast(series)
             st.json(hf.attrs.get("summary", {}))

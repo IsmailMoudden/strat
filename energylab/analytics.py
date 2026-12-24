@@ -166,7 +166,8 @@ def scenario_grid(
 ) -> pd.DataFrame:
     """P&L against today's value over spot, vol and time scenarios, in long format.
 
-    Columns are ``spot_shift, vol_shift, days, pnl``. Shifts are relative and the same spot shift is
+    Columns are ``spot_shift, vol_shift, days, pnl``. Spot shifts are relative (0.1 = +10%); vol shifts are
+    absolute vol points in decimals (0.05 = +5 vol points, floored at 1% vol). The same spot shift is
     applied to every forward (perfectly correlated move), also for multi-product trades. Rolling
     ``days`` forward shrinks T; an option at or past expiry is worth its intrinsic at the shifted forward.
     """
@@ -183,7 +184,7 @@ def scenario_grid(
                     pnl += (F - p.forward) * p.size
                     continue
                 T = year_fraction(asof, p.leg.expiry)
-                vol = max(p.vol * (1 + vs), 0.0) if np.isfinite(p.vol) else 0.0
+                vol = max(p.vol + vs, 0.01) if np.isfinite(p.vol) else 0.0
                 pnl += (_price(p.leg, F, T, vol, snap.rate, "black76") - p.price) * p.size
             frames.append(pd.DataFrame({"spot_shift": spots, "vol_shift": vs, "days": days, "pnl": pnl}))
     return pd.concat(frames, ignore_index=True)

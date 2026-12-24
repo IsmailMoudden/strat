@@ -148,3 +148,12 @@ def test_greek_ladder_matches_value_trade():
 def test_multi_product_notes():
     s = trade_summary(Trade(legs=[fut(1), fut(-1, "NGZ26")]), snap())
     assert any("multi-product" in n for n in s["notes"])
+
+
+def test_vol_shift_is_absolute_points():
+    from energylab.analytics import value_trade
+
+    trade = Trade(legs=[opt("call", 85)])
+    vega = value_trade(trade, snap()).set_index("leg").loc["TOTAL", "vega"]  # $ per vol point
+    g = scenario_grid(trade, snap(), spot_shifts=[0.0], vol_shifts=(0.01,))
+    assert g["pnl"].iloc[0] == pytest.approx(vega, rel=2e-2)

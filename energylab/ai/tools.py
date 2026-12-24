@@ -28,7 +28,9 @@ def _clean(obj: Any) -> Any:
     if isinstance(obj, (list, tuple)):
         return [_clean(v) for v in obj]
     if isinstance(obj, pd.DataFrame):
-        return _clean(obj.reset_index().to_dict(orient="records"))
+        if not isinstance(obj.index, pd.RangeIndex):
+            obj = obj.reset_index()
+        return _clean(obj.to_dict(orient="records"))
     if isinstance(obj, pd.Series):
         return _clean(obj.to_dict())
     if isinstance(obj, (np.floating, float)):
@@ -69,7 +71,9 @@ class LabSession:
         missing = [c for c in trade.contracts if c not in snapshot.forwards]
         if missing:
             raise ValueError(f"no forward price for {missing}; available: {sorted(snapshot.forwards)}")
-        return cls(trade=trade, snapshot=snapshot)
+        from energylab.lab import default_surfaces
+
+        return cls(trade=trade, snapshot=snapshot, surfaces=default_surfaces(snapshot))
 
     def surface(self) -> dict[str, Any] | None:
         return self.surfaces or None
