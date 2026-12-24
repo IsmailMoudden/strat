@@ -117,5 +117,5 @@ def cot(symbol: str, years: int = 5) -> pd.DataFrame:
     for group in ("mm", "prod", "swap", "other", "nonrept"):
         df[f"{group}_net"] = df[f"{group}_long"] - df[f"{group}_short"]
     df["mm_net_pct_oi"] = df["mm_net"] / df["open_interest"]
-    df["release_date"] = df.index + pd.to_timedelta((4 - df.index.weekday) % 7, unit="D")
+    df["release_date"] = df.index + pd.to_timedelta((4 - df.index.day_of_week) % 7, unit="D")
     return df
