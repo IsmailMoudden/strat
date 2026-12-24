@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "energylab"
+version = "0.1.0"
+description = "Energy options & futures research lab: data, pricing, vol surfaces, backtests, monitoring and AI trade analysis"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+  "numpy>=1.26",
+  "pandas>=2.1",
+  "scipy>=1.11",
+  "pydantic>=2.5",
+  "httpx>=0.27",
+  "duckdb>=1.0",
+  "yfinance>=0.2.50",
+  "statsmodels>=0.14",
+  "scikit-learn>=1.4",
+  "plotly>=5.20",
+  "xlrd>=2.0",
+]
+
+[project.optional-dependencies]
+app = ["streamlit>=1.35"]
+ai = ["anthropic>=1.0", "mcp>=1.2"]
+dev = ["pytest>=8", "ruff>=0.5"]
+all = ["energylab[app,ai,dev]"]
+
+[project.scripts]
+energylab = "energylab.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["energylab*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["network: test needs internet access (deselected in CI with -m 'not network')"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["research"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501", "B008"]
