@@ -21,6 +21,7 @@ dependencies = [
   "scikit-learn>=1.4",
   "plotly>=5.20",
   "xlrd>=2.0",
+  "feedparser>=6.0",
 ]
 
 [project.optional-dependencies]
@@ -37,6 +38,7 @@ include = ["energylab*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 markers = ["network: test needs internet access (deselected in CI with -m 'not network')"]
 
 [tool.ruff]
