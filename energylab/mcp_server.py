@@ -21,9 +21,13 @@ TRADE_DOC = ('trade_json: JSON Trade, e.g. {"name": "CL call spread", "legs": [{
 
 
 def build_server():
-    from mcp.server.fastmcp import FastMCP
+    try:  # mcp >= 2
+        from mcp.server.mcpserver import MCPServer as Server
+    except ImportError:  # mcp 1.x
+        from mcp.server.fastmcp import FastMCP as Server
 
-    mcp = FastMCP("energylab")
+    mcp = Server("energylab", instructions="Energy futures/options research lab: valuation, greeks, scenarios, "
+                 "vol smile, model-priced backtests, spread monitor, news. Research only.")
 
     @mcp.tool()
     def market_snapshot(symbols: str = "CL,BZ,HO,RB,NG") -> str:
