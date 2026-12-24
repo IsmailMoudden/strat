@@ -1,8 +1,74 @@
 # strat
 
-Quantitative research on commodity relative value and volatility, starting with middle distillates. This is a research repository, not a broker-connected trading system.
+Quantitative research on commodity relative value and volatility, and **energylab**: an open research lab for
+energy futures and options-on-futures. Not a broker-connected trading system, not a signal service.
 
-## Research findings — 22 December 2026
+## energylab (v1)
+
+Propose a trade; the lab structures it, prices it, shows every greek, the smile and skew, stresses it across
+spot x vol x time, replays it historically, and an AI analyst (Claude) writes a research note using all of it.
+In parallel, a monitor tracks cracks and spreads with causal statistics and ML diagnostics.
+
+| Pillar | What it does | Code |
+|---|---|---|
+| Data lab | free data with a local cache: continuous and per-contract NYMEX futures (CL, BZ, HO, RB, NG), TTF, EURUSD, FRED, EIA, CFTC COT, ETF option chains (USO/UNG), energy news | `energylab/data/` |
+| Pricing | Black-76 and Bachelier, greeks incl. vanna, volga, charm; implied vol | `energylab/pricing.py` |
+| Vol | flat / parametric / SVI surfaces, smile tables, 25d/10d risk reversals and butterflies, ETF-chain proxy | `energylab/volsurface.py` |
+| Trade analytics | leg valuation, money greeks, payoff at expiry and before, scenario grids, breakevens, P(profit) | `energylab/analytics.py` |
+| Backtest | model-priced monthly replay of an option structure, signal backtests, P&L statistics | `energylab/backtest/` |
+| Monitor | 3-2-1 / HO / RB cracks, Brent-WTI, TTF-HH, calendars; z-scores, seasonal z, ADF, half-life, flags; causal GMM regimes, IsolationForest anomalies, log-HAR vol | `energylab/monitor/` |
+| AI analyst | Claude parses free-text trades (structured outputs) and runs an analyst loop over the lab's tools | `energylab/ai/` |
+| Interfaces | Streamlit app, CLI, MCP server (use the lab from Claude Code / Desktop) | `app/`, `energylab/cli.py`, `energylab/mcp_server.py` |
+
+### Quick start
+
+```bash
+python3.11 -m venv .venv && source .venv/bin/activate
+pip install -e ".[all]"
+(cd web && npm ci && npm run build)      # build the trading UI once (Node 20+)
+energylab ui                             # trading UI on http://127.0.0.1:8600
+energylab snapshot CL NG                 # curves + proxy vols
+energylab monitor                        # spreads + flags
+```
+
+The trading UI (`web/`, React + TypeScript, served by the FastAPI app in `energylab/api/`) has five screens:
+
+- **Struct**: a ticket line (`b 10 CLH27 85c`, `cs CLH27 80 90 x10`, `straddle h27 atm x10`, `? free text` via Claude),
+  structure templates, an editable leg blotter with money greeks, a risk panel, and tabs for payoff (expiry / T+mid /
+  today), spot × vol scenario matrix by horizon, greeks vs spot, smile with legs marked, backtest and the AI analyst.
+- **Curves**: forward curves, ATM vol term structure, contract table, front-month candles.
+- **Monitor**: cracks and spreads with z-scores, seasonal z, half-life, flags, and ML diagnostics (regimes, anomalies).
+- **News**: energy headlines from RSS and GDELT. **Data**: snapshot notes, method and limits, keyboard shortcuts.
+
+Front-end development: `energylab ui --no-browser` in one terminal, `cd web && npm run dev` in another (Vite proxies
+`/api` to port 8600). The older Streamlit page (`streamlit run app/lab.py`) still works.
+
+AI features (optional; everything else works without them):
+
+```bash
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+energylab analyze "buy CL March 80/90 call spread, sell the 70 put" -l Français
+claude mcp add energylab -- "$(pwd)/.venv/bin/energylab" mcp   # expose the lab's tools to Claude Code
+```
+
+Model: `ENERGYLAB_MODEL` (default `claude-opus-5-6`), effort: `ENERGYLAB_EFFORT` (default `high`). Server-side refusal
+fallbacks are enabled. Optional keys: `EIA_API_KEY` (EIA API v2). Cache: `$ENERGYLAB_HOME` (default `~/.energylab`),
+`ENERGYLAB_OFFLINE=1` to use the cache only.
+
+### Honest limits
+
+- Free data is delayed and end-of-day; exchange options-on-futures quotes are **not** free. Vol surfaces are proxies
+  (realized-vol HAR blend x IV/RV ratio, parametric skew, or USO/UNG ETF chains) unless you enter vols per leg.
+- Backtests of option structures are **model-priced** on the continuous front month: no historical option quotes,
+  calendar-spread risk not captured, roll jumps booked as P&L. They show how a *kind* of trade behaved, not fills.
+- Expiry calendars are approximations without holiday calendars.
+- The AI analyst can be wrong; it is instructed to cite tool numbers and state data limits. Research only.
+
+Architecture and module contracts: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+---
+
+## Research findings: 22 December 2026
 
 We explore whether economically related energy products show persistent price relationships that can support a systematic relative-value rule. Results use public EIA/FRED data, artificial execution delays and illustrative costs. No claim of executable returns, investable alpha, or live trading.
 

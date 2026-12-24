@@ -1,7 +1,9 @@
-import unittest
 import datetime as dt
+import unittest
+
 import numpy as np
-from research.dynamic_hedge import features, backtest
+
+from research.dynamic_hedge import features
 from research.eia_futures_transfer import align
 
 

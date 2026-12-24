@@ -2,3 +2,10 @@ __pycache__/
 .venv/
 .env
 *.csv
+*.parquet
+*.duckdb
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.energylab/
+.claude/
