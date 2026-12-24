@@ -41,10 +41,15 @@ def query_terms(query: str) -> list[str]:
     return [w for w in re.findall(r"[a-z0-9]+", query.lower()) if len(w) > 1 and w not in _STOPWORDS]
 
 
-def gdelt_query(query: str) -> str:
-    """GDELT rejects OR'd terms that are not parenthesised: wrap a bare top-level OR query."""
+def gdelt_query(query: str, lang: str | None = "english") -> str:
+    """GDELT rejects OR'd terms that are not parenthesised, and reads an unquoted multi-word term inside
+    an OR loosely: wrap a bare top-level OR query and quote its phrases. ``lang`` adds a sourcelang filter
+    (GDELT otherwise returns every language)."""
     q = query.strip()
-    return f"({q})" if " OR " in q and "(" not in q else q
+    if " OR " in q and "(" not in q:
+        terms = [t.strip() for t in q.split(" OR ") if t.strip()]
+        q = "(" + " OR ".join(f'"{t}"' if " " in t and not t.startswith('"') else t for t in terms) + ")"
+    return f"{q} sourcelang:{lang}" if lang and "sourcelang:" not in q else q
 
 
 def parse_rss(content: bytes, source: str) -> list[dict]:

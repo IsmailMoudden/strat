@@ -1,4 +1,4 @@
-"""Command line: energylab refresh | snapshot | monitor | analyze | mcp."""
+"""Command line: energylab refresh | snapshot | monitor | analyze | mcp | ui."""
 from __future__ import annotations
 
 import argparse
@@ -52,6 +52,23 @@ def _mcp(args) -> None:
     main()
 
 
+def _ui(args) -> None:
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    from energylab.api.server import WEB_DIST
+
+    if not WEB_DIST.exists():
+        print("web/dist not found: build the front end first (cd web && npm ci && npm run build)", file=sys.stderr)
+    url = f"http://{args.host}:{args.port}"
+    if not args.no_browser:
+        threading.Timer(1.5, lambda: webbrowser.open(url)).start()
+    print(f"energylab ui on {url}")
+    uvicorn.run("energylab.api.server:app", host=args.host, port=args.port, log_level="warning")
+
+
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(prog="energylab", description=__doc__)
     p.add_argument("-v", "--verbose", action="store_true")
@@ -67,6 +84,11 @@ def main(argv=None) -> None:
     a.add_argument("-l", "--language", default="English")
     a.set_defaults(fn=_analyze)
     sub.add_parser("mcp", help="run the MCP server on stdio").set_defaults(fn=_mcp)
+    u = sub.add_parser("ui", help="trading UI: API + web front end")
+    u.add_argument("--host", default="127.0.0.1", help="bind address (default: this machine only)")
+    u.add_argument("--port", type=int, default=8600)
+    u.add_argument("--no-browser", action="store_true")
+    u.set_defaults(fn=_ui)
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING)
     args.fn(args)

@@ -26,9 +26,10 @@ dependencies = [
 
 [project.optional-dependencies]
 app = ["streamlit>=1.35"]
+ui = ["fastapi>=0.110", "uvicorn>=0.29"]
 ai = ["anthropic>=1.0", "mcp>=1.2"]
 dev = ["pytest>=8", "ruff>=0.5"]
-all = ["energylab[app,ai,dev]"]
+all = ["energylab[app,ui,ai,dev]"]
 
 [project.scripts]
 energylab = "energylab.cli:main"

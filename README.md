@@ -25,10 +25,23 @@ In parallel, a monitor tracks cracks and spreads with causal statistics and ML d
 ```bash
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -e ".[all]"
-streamlit run app/lab.py                 # the lab
+(cd web && npm ci && npm run build)      # build the trading UI once (Node 20+)
+energylab ui                             # trading UI on http://127.0.0.1:8600
 energylab snapshot CL NG                 # curves + proxy vols
 energylab monitor                        # spreads + flags
 ```
+
+The trading UI (`web/`, React + TypeScript, served by the FastAPI app in `energylab/api/`) has five screens:
+
+- **Struct**: a ticket line (`b 10 CLH27 85c`, `cs CLH27 80 90 x10`, `straddle h27 atm x10`, `? free text` via Claude),
+  structure templates, an editable leg blotter with money greeks, a risk panel, and tabs for payoff (expiry / T+mid /
+  today), spot × vol scenario matrix by horizon, greeks vs spot, smile with legs marked, backtest and the AI analyst.
+- **Curves**: forward curves, ATM vol term structure, contract table, front-month candles.
+- **Monitor**: cracks and spreads with z-scores, seasonal z, half-life, flags, and ML diagnostics (regimes, anomalies).
+- **News**: energy headlines from RSS and GDELT. **Data**: snapshot notes, method and limits, keyboard shortcuts.
+
+Front-end development: `energylab ui --no-browser` in one terminal, `cd web && npm run dev` in another (Vite proxies
+`/api` to port 8600). The older Streamlit page (`streamlit run app/lab.py`) still works.
 
 AI features (optional; everything else works without them):
 

@@ -314,9 +314,11 @@ def test_news_all_sources_down_returns_empty(monkeypatch, caplog):
 
 
 def test_gdelt_query():
-    assert news.gdelt_query("oil OR gas") == "(oil OR gas)"
-    assert news.gdelt_query("(oil OR gas) opec") == "(oil OR gas) opec"
-    assert news.gdelt_query("crude oil") == "crude oil"
+    assert news.gdelt_query("oil OR gas", lang=None) == "(oil OR gas)"
+    assert news.gdelt_query("(oil OR gas) opec", lang=None) == "(oil OR gas) opec"
+    assert news.gdelt_query("crude oil", lang=None) == "crude oil"
+    assert news.gdelt_query("crude oil OR OPEC") == '("crude oil" OR OPEC) sourcelang:english'
+    assert news.gdelt_query("opec sourcelang:french") == "opec sourcelang:french"
 
 
 def test_parse_gdelt():

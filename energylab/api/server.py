@@ -1,0 +1,522 @@
+"""HTTP API behind the trading UI (web/). Thin JSON layer over the energylab modules.
+
+Run with ``energylab ui`` (serves the built front end too) or ``uvicorn energylab.api.server:app``.
+Market state is cached in memory for ``CACHE_TTL`` seconds; the underlying data layer has its own disk cache.
+"""
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import json
+import logging
+import math
+import threading
+import time
+from pathlib import Path
+from typing import Any, Literal
+
+import numpy as np
+import pandas as pd
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, ValidationError
+
+from energylab.ai.tools import _clean
+from energylab.analytics import greek_ladder, payoff_at_expiry, scenario_grid, trade_summary, value_trade
+from energylab.contracts import PRODUCTS, future_expiry, option_expiry, parse_contract, year_fraction
+from energylab.instruments import Leg, MarketSnapshot, Trade
+from energylab.volsurface import skew_metrics, smile_table
+
+log = logging.getLogger(__name__)
+
+CACHE_TTL = 15 * 60
+WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
+
+app = FastAPI(title="energylab", version="0.2.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
+
+
+# ---------------------------------------------------------------- cache
+
+
+class _Cache:
+    def __init__(self) -> None:
+        self._data: dict[str, tuple[float, Any]] = {}
+        self._locks: dict[str, threading.Lock] = {}
+        self._guard = threading.Lock()
+
+    def get(self, key: str, build, ttl: float = CACHE_TTL):
+        hit = self._data.get(key)
+        if hit and time.time() - hit[0] < ttl:
+            return hit[1]
+        with self._guard:
+            lock = self._locks.setdefault(key, threading.Lock())
+        with lock:  # one build per key at a time
+            hit = self._data.get(key)
+            if hit and time.time() - hit[0] < ttl:
+                return hit[1]
+            value = build()
+            self._data[key] = (time.time(), value)
+            return value
+
+    def clear(self) -> None:
+        self._data.clear()
+
+
+cache = _Cache()
+
+
+def _snapshot() -> MarketSnapshot:
+    from energylab.data.snapshot import market_snapshot
+    from energylab.lab import DEFAULT_SYMBOLS
+
+    return cache.get("snapshot", lambda: market_snapshot(list(DEFAULT_SYMBOLS)))
+
+
+def _surfaces() -> dict:
+    from energylab.lab import default_surfaces
+
+    snap = _snapshot()
+    return cache.get(f"surfaces:{snap.asof}", lambda: default_surfaces(snap))
+
+
+def _front(symbol: str) -> pd.DataFrame:
+    from energylab.data import yahoo
+
+    product = PRODUCTS[symbol]
+    return cache.get(f"hist:{symbol}", lambda: yahoo.history(product.yahoo_continuous))
+
+
+def _spreads() -> pd.DataFrame:
+    from energylab.lab import spread_frame
+
+    return cache.get("spreads", spread_frame)
+
+
+def _num(x) -> float | None:
+    try:
+        f = float(x)
+    except (TypeError, ValueError):
+        return None
+    return f if math.isfinite(f) else None
+
+
+def _series(s: pd.Series, digits: int = 6) -> list[list]:
+    s = s.dropna()
+    return [[d.strftime("%Y-%m-%d"), round(float(v), digits)] for d, v in zip(s.index, s.values, strict=True)]
+
+
+def _contract_key(c: str) -> tuple[int, int]:
+    _, y, m = parse_contract(c)
+    return y, m
+
+
+# ---------------------------------------------------------------- market
+
+
+@app.get("/api/health")
+def health() -> dict:
+    return {"ok": True, "time": dt.datetime.now().isoformat(timespec="seconds")}
+
+
+@app.get("/api/market")
+def market() -> dict:
+    snap = _snapshot()
+    products = []
+    for symbol, product in PRODUCTS.items():
+        contracts = sorted((c for c in snap.forwards if parse_contract(c)[0] == symbol), key=_contract_key)
+        rows = []
+        for c in contracts:
+            _, y, m = parse_contract(c)
+            oexp = option_expiry(symbol, y, m)
+            rows.append({
+                "contract": c, "forward": snap.forwards[c], "atm_vol": _num(snap.atm_vols.get(c)),
+                "future_expiry": future_expiry(symbol, y, m).isoformat(), "option_expiry": oexp.isoformat(),
+                "T": year_fraction(snap.asof, oexp),
+            })
+        ticker = None
+        try:
+            close = _front(symbol)["close"].dropna()
+            if len(close) >= 2:
+                last, prev = float(close.iloc[-1]), float(close.iloc[-2])
+                ticker = {"last": last, "change": last - prev, "change_pct": last / prev - 1 if prev else None,
+                          "date": close.index[-1].strftime("%Y-%m-%d"), "spark": _series(close.tail(60), 4)}
+        except Exception as e:  # noqa: BLE001 - one bad symbol must not break the page
+            log.warning("ticker %s: %s", symbol, e)
+        products.append({
+            "symbol": symbol, "name": product.name, "exchange": product.exchange, "unit": product.unit,
+            "multiplier": product.multiplier, "currency": product.currency, "contracts": rows, "front": ticker,
+        })
+    return {"asof": snap.asof.isoformat(), "rate": snap.rate, "source": snap.source, "notes": snap.notes,
+            "products": products, "cached_at": dt.datetime.now().isoformat(timespec="seconds")}
+
+
+@app.post("/api/market/refresh")
+def market_refresh() -> dict:
+    cache.clear()
+    return {"ok": True}
+
+
+@app.get("/api/history/{symbol}")
+def history(symbol: str, years: int = 3) -> dict:
+    symbol = symbol.upper()
+    if symbol not in PRODUCTS:
+        raise HTTPException(404, f"unknown symbol {symbol}")
+    df = _front(symbol)
+    df = df[df.index >= df.index[-1] - pd.DateOffset(years=years)]
+    cols = [c for c in ("open", "high", "low", "close") if c in df]
+    bars = [
+        {"t": d.strftime("%Y-%m-%d"), **{c: _num(r[c]) for c in cols}}
+        for d, r in df[cols].dropna(subset=["close"]).iterrows()
+    ]
+    return {"symbol": symbol, "bars": bars}
+
+
+# ---------------------------------------------------------------- trade
+
+
+class TradeIn(BaseModel):
+    name: str = "structure"
+    legs: list[Leg] = Field(min_length=1)
+    days: int = Field(default=0, ge=0, le=3650, description="Horizon for the scenario matrix, calendar days")
+
+
+def _trade(body: TradeIn) -> Trade:
+    snap = _snapshot()
+    missing = sorted({leg.contract for leg in body.legs} - set(snap.forwards))
+    if missing:
+        raise HTTPException(422, f"no forward price for {', '.join(missing)}")
+    return Trade(name=body.name, legs=body.legs)
+
+
+def _range(trade: Trade, snap: MarketSnapshot, surf: dict) -> float:
+    """Half-width of the spot axis: about 2.5 standard deviations to the last expiry, clamped."""
+    first = trade.legs[0]
+    vol = first.vol or snap.atm_vols.get(first.contract) or 0.35
+    T = max(year_fraction(snap.asof, trade.last_expiry), 7 / 365)
+    return float(np.clip(2.5 * vol * math.sqrt(T), 0.06, 0.6))
+
+
+@app.post("/api/trade/analyze")
+def analyze_trade(body: TradeIn) -> dict:
+    trade = _trade(body)
+    snap, surf = _snapshot(), _surfaces()
+    table = value_trade(trade, snap, surf)
+    summary = trade_summary(trade, snap, surf)
+
+    w = _range(trade, snap, surf)
+    F0 = snap.forwards[trade.legs[0].contract]
+    strikes = [leg.strike / snap.forwards[leg.contract] - 1 for leg in trade.legs if leg.strike]
+    shifts = np.unique(np.round(np.concatenate([np.linspace(-w, w, 201), [s for s in strikes if abs(s) <= w]]), 10))
+
+    expiry = payoff_at_expiry(trade, snap, shifts, surf)
+    offset = 0.0
+    if summary["pnl_basis"] == "entry":
+        offset = float((expiry["pnl_vs_entry"] - expiry["pnl_vs_mark"]).iloc[0])
+    ladder = greek_ladder(trade, snap, surf, shifts)
+    days_to_first = max((trade.first_expiry - snap.asof).days, 0)
+    mid_days = days_to_first // 2
+    mid = scenario_grid(trade, snap, surf, shifts, (0,), (mid_days,)) if mid_days > 0 else None
+
+    payoff = {
+        "underlying": trade.legs[0].contract,
+        "forward": F0,
+        "x": (F0 * (1 + shifts)).round(6).tolist(),
+        "shift": shifts.tolist(),
+        "expiry": (expiry["pnl"]).round(2).tolist(),
+        "today": (ladder["pnl"] + offset).round(2).tolist(),
+        "mid": None if mid is None else (mid["pnl"] + offset).round(2).tolist(),
+        "mid_days": mid_days,
+        "basis": summary["pnl_basis"],
+        "strikes": sorted({float(leg.strike) for leg in trade.legs if leg.strike and leg.contract == trade.legs[0].contract}),
+    }
+    ladder_out = {
+        "x": payoff["x"],
+        **{k: ladder[k].round(4).tolist() for k in ("delta_lots", "gamma", "vega", "theta", "vanna", "volga", "charm")},
+    }
+
+    # scenario matrix: spot x vol at the requested horizon
+    steps = np.array([-1, -0.75, -0.5, -0.3, -0.15, 0, 0.15, 0.3, 0.5, 0.75, 1.0])
+    spot_s = np.round(steps * w, 4)
+    vol_s = (-0.10, -0.05, -0.02, 0.0, 0.02, 0.05, 0.10)
+    days = min(body.days, days_to_first)
+    grid = scenario_grid(trade, snap, surf, spot_s, vol_s, (days,))
+    matrix = [[float(grid[(grid.spot_shift == s) & (grid.vol_shift == v)]["pnl"].iloc[0]) + offset for s in spot_s]
+              for v in vol_s]
+
+    smiles = []
+    for contract in sorted({leg.contract for leg in trade.legs if leg.kind != "future"}, key=_contract_key):
+        s = surf.get(contract)
+        F = snap.forwards[contract]
+        sym, y, m = parse_contract(contract)
+        T = year_fraction(snap.asof, option_expiry(sym, y, m))
+        if s is None or T <= 0:
+            continue
+        tab = smile_table(s, F, T, n=61, width=min(0.9, max(0.25, 3 * float(s.vol(F, F, T)) * math.sqrt(T))))
+        smiles.append({
+            "contract": contract, "forward": F, "T": T,
+            "strike": tab["strike"].round(4).tolist(), "vol": tab["vol"].round(5).tolist(),
+            "delta": tab["delta"].round(4).tolist(),
+            "metrics": {k: _num(v) for k, v in skew_metrics(s, F, T).items()},
+            "legs": [{"strike": leg.strike, "kind": leg.kind, "quantity": leg.quantity}
+                     for leg in trade.legs if leg.contract == contract and leg.strike],
+        })
+
+    legs = _clean(table.iloc[:-1].to_dict(orient="records"))
+    for row, leg in zip(legs, trade.legs, strict=True):
+        row["expiry"] = leg.expiry.isoformat()
+        row["multiplier"] = leg.multiplier
+    return {
+        "asof": snap.asof.isoformat(),
+        "summary": _clean(summary),
+        "legs": legs,
+        "total": _clean(table.iloc[-1].to_dict()),
+        "payoff": payoff,
+        "ladder": ladder_out,
+        "scenarios": {"spot_shift": spot_s.tolist(), "spot": (F0 * (1 + spot_s)).round(4).tolist(),
+                      "vol_shift": list(vol_s), "days": days, "max_days": days_to_first, "pnl": _clean(matrix)},
+        "smiles": smiles,
+    }
+
+
+class BacktestIn(TradeIn):
+    years: int = Field(default=10, ge=1, le=20)
+    hold_days: int = Field(default=0, ge=0, le=365)
+    iv_rv_ratio: float = Field(default=1.10, gt=0.2, lt=5)
+    cost_per_lot: float = Field(default=0.0, ge=0)
+    entry_every: Literal["M", "W"] = "M"
+
+
+def _describe_template(t) -> str:
+    parts = []
+    for leg in t.legs:
+        what = "fut" if leg.kind == "future" else f"{leg.kind} {leg.moneyness:.0%}"
+        ahead = f" M+{leg.months_ahead}" if leg.months_ahead else ""
+        parts.append(f"{leg.quantity:+g} {what}{ahead}")
+    return f"{t.symbol} · " + ", ".join(parts) + f" · {t.tenor_days}d tenor · moneyness vs entry forward"
+
+
+@app.post("/api/trade/backtest")
+def backtest(body: BacktestIn) -> dict:
+    from energylab.backtest import RealizedVolModel, StructureTemplate, backtest_structure
+
+    trade = _trade(body)
+    snap = _snapshot()
+    try:
+        template = StructureTemplate.from_trade(trade, snap)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    px = _front(trade.legs[0].symbol)["close"].dropna()
+    start = px.index[-1] - pd.DateOffset(years=body.years)
+    res = backtest_structure(template, px, RealizedVolModel(px, iv_rv_ratio=body.iv_rv_ratio),
+                             entry_every=body.entry_every, hold_days=body.hold_days or None,
+                             cost_per_lot=body.cost_per_lot, start=start)
+    trades = res.trades.copy()
+    for c in ("entry_date", "exit_date"):
+        if c in trades:
+            trades[c] = pd.to_datetime(trades[c]).dt.strftime("%Y-%m-%d")
+    equity = res.equity
+    dd = equity - equity.cummax()
+    return {
+        "template": _describe_template(template),
+        "equity": _series(equity, 2),
+        "drawdown": _series(dd, 2),
+        "underlying": _series(px[px.index >= start], 4),
+        "stats": _clean(res.stats),
+        "trades": _clean(trades.to_dict(orient="records")),
+        "assumptions": res.assumptions,
+        "params": _clean(res.params),
+    }
+
+
+# ---------------------------------------------------------------- monitor
+
+
+@app.get("/api/monitor")
+def monitor() -> dict:
+    from energylab.monitor import SPREADS, scan, stats
+
+    sp = _spreads()
+    rows = []
+    for name in sp.columns:
+        s = sp[name].dropna()
+        if len(s) < 30:
+            continue
+        d = SPREADS.get(name)
+        recent = s.tail(252)
+        rows.append({
+            "name": name, "label": d.label if d else name, "unit": d.unit if d else "",
+            "description": d.description if d else "",
+            "last": float(s.iloc[-1]), "date": s.index[-1].strftime("%Y-%m-%d"),
+            "chg_1d": _num(s.iloc[-1] - s.iloc[-2]), "chg_5d": _num(s.iloc[-1] - s.iloc[-6]) if len(s) > 6 else None,
+            "z_1y": _num(stats.rolling_z(s, 252).iloc[-1]),
+            "z_seasonal": _num(stats.seasonal_z(s).iloc[-1]),
+            "pct_1y": _num(stats.percentile_rank(s, 252).iloc[-1]),
+            "half_life": _num(stats.half_life(recent)),
+            "rv_20": _num(stats.realized_vol(s, 20, kind="diff").iloc[-1]),
+            "spark": _series(s.tail(120), 4),
+        })
+    flags = [{"name": f.name, "severity": f.severity, "metric": f.metric, "value": _num(f.value),
+              "message": f.message, "date": f.date.isoformat()} for f in scan(sp)]
+    return {"spreads": rows, "flags": flags}
+
+
+@app.get("/api/monitor/{name}")
+def monitor_detail(name: str, years: int = 5) -> dict:
+    from energylab.monitor import SPREADS, stats
+
+    sp = _spreads()
+    if name not in sp:
+        raise HTTPException(404, f"unknown spread {name}")
+    s = sp[name].dropna()
+    start = s.index[-1] - pd.DateOffset(years=years)
+    mean, std = s.rolling(252, min_periods=60).mean(), s.rolling(252, min_periods=60).std()
+    cut = lambda x: x[x.index >= start]  # noqa: E731
+    recent = s.tail(252)
+    d = SPREADS.get(name)
+    return {
+        "name": name, "label": d.label if d else name, "unit": d.unit if d else "",
+        "description": d.description if d else "",
+        "series": _series(cut(s), 4),
+        "mean": _series(cut(mean), 4), "upper": _series(cut(mean + 2 * std), 4), "lower": _series(cut(mean - 2 * std), 4),
+        "z": _series(cut(stats.rolling_z(s, 252)), 3), "z_seasonal": _series(cut(stats.seasonal_z(s)), 3),
+        "adf": _clean(stats.adf(recent)), "half_life": _num(stats.half_life(recent)),
+    }
+
+
+@app.get("/api/monitor/{name}/ml")
+def monitor_ml(name: str, years: int = 5) -> dict:
+    from energylab.monitor import ml
+
+    sp = _spreads()
+    if name in sp:
+        s = sp[name].dropna()
+        rets = s.diff()
+    elif name.upper() in PRODUCTS:
+        s = _front(name.upper())["close"].dropna()
+        rets = np.log(s.where(s > 0)).diff()
+    else:
+        raise HTTPException(404, f"unknown series {name}")
+    start = s.index[-1] - pd.DateOffset(years=years)
+    rg = ml.regimes(rets.dropna())
+    feats = pd.DataFrame({"ret": rets, "absret": rets.abs(), "vol20": rets.rolling(20).std()}).dropna()
+    an = ml.anomalies(feats)
+    label = rg.iloc[:, 0].reindex(s.index)
+    keep = s.index >= start
+    regime = [[d.strftime("%Y-%m-%d"), None if pd.isna(v) else int(v)] for d, v in zip(s.index[keep], label[keep], strict=True)]
+    out = {"name": name, "series": _series(s[keep], 4), "regime": regime,
+           "anomaly": _series(an[an.index >= start], 4), "har": None}
+    if name.upper() in PRODUCTS:
+        hf = ml.har_forecast(s)
+        out["har"] = {"summary": _clean(hf.attrs.get("summary", {})),
+                      "forecast": {c: _series(hf[c][hf.index >= start], 4) for c in hf.columns if c.endswith("_vol")}}
+    return out
+
+
+# ---------------------------------------------------------------- news
+
+
+@app.get("/api/news")
+def news(q: str = "crude oil OR natural gas OR OPEC OR refinery", days: int = 7, limit: int = 60) -> dict:
+    from energylab.data import news as news_mod
+
+    df = cache.get(f"news:{q}:{days}", lambda: news_mod.fetch(q, days=days, max_items=limit), ttl=600)
+    items = _clean(df.head(limit).to_dict(orient="records")) if len(df) else []
+    for item, ts in zip(items, df.head(limit).get("published", []), strict=False):
+        item["published"] = pd.Timestamp(ts).isoformat() if pd.notna(ts) else None
+    return {"items": items, "query": q}
+
+
+# ---------------------------------------------------------------- AI
+
+
+def _ai_available() -> bool:
+    import os
+
+    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
+        return True
+    return (Path.home() / ".config" / "anthropic").exists()
+
+
+@app.get("/api/ai/status")
+def ai_status() -> dict:
+    from energylab.ai.analyst import MODEL
+
+    return {"available": _ai_available(), "model": MODEL}
+
+
+class ParseIn(BaseModel):
+    text: str = Field(min_length=3, max_length=2000)
+
+
+@app.post("/api/ai/parse")
+def ai_parse(body: ParseIn) -> dict:
+    from energylab.ai.analyst import parse_trade
+
+    try:
+        trade, parsed = parse_trade(body.text, _snapshot())
+    except (ValidationError, ValueError) as e:
+        raise HTTPException(422, str(e)) from e
+    except Exception as e:  # noqa: BLE001 - surface API/auth errors to the UI
+        raise HTTPException(502, f"{type(e).__name__}: {e}") from e
+    return {"trade": trade.model_dump(), "assumptions": parsed.assumptions,
+            "clarifications": parsed.clarifications_needed}
+
+
+class AnalyzeIn(TradeIn):
+    question: str | None = None
+    language: str = "Français"
+    thesis: str | None = None
+
+
+@app.post("/api/ai/analyze")
+async def ai_analyze(body: AnalyzeIn) -> StreamingResponse:
+    """Server-sent events: ``tool`` for each tool call, ``done`` with the report, ``error`` on failure."""
+    from energylab.ai.analyst import analyze
+    from energylab.ai.tools import LabSession
+
+    trade = _trade(body)
+    trade.thesis = body.thesis
+    session = LabSession(trade=trade, snapshot=_snapshot(), surfaces=_surfaces())
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue = asyncio.Queue()
+
+    def emit(kind: str, data: dict) -> None:
+        loop.call_soon_threadsafe(queue.put_nowait, (kind, data))
+
+    def on_message(message) -> None:
+        for block in message.content:
+            if getattr(block, "type", None) == "tool_use":
+                emit("tool", {"name": block.name, "input": block.input})
+
+    def run() -> None:
+        try:
+            res = analyze(session, body.question, body.language, on_message=on_message)
+            emit("done", {"report": res.report, "model": res.model, "stop_reason": res.stop_reason,
+                          "usage": res.usage, "tool_calls": len(res.tool_calls)})
+        except Exception as e:  # noqa: BLE001
+            emit("error", {"message": f"{type(e).__name__}: {e}"})
+
+    threading.Thread(target=run, daemon=True).start()
+
+    async def stream():
+        while True:
+            kind, data = await queue.get()
+            yield f"event: {kind}\ndata: {json.dumps(data, default=str)}\n\n"
+            if kind in ("done", "error"):
+                break
+
+    return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+# ---------------------------------------------------------------- static front end
+
+if WEB_DIST.exists():
+    app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path.startswith("api/"):
+            raise HTTPException(404)
+        file = WEB_DIST / path
+        return FileResponse(file if path and file.is_file() else WEB_DIST / "index.html")
