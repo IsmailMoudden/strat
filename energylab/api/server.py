@@ -26,6 +26,7 @@ from energylab.ai.tools import _clean
 from energylab.analytics import greek_ladder, payoff_at_expiry, scenario_grid, trade_summary, value_trade
 from energylab.contracts import PRODUCTS, future_expiry, option_expiry, parse_contract, year_fraction
 from energylab.instruments import Leg, MarketSnapshot, Trade
+from energylab.lab import DEFAULT_SYMBOLS
 from energylab.volsurface import skew_metrics, smile_table
 
 log = logging.getLogger(__name__)
@@ -332,11 +333,50 @@ def backtest(body: BacktestIn) -> dict:
 # ---------------------------------------------------------------- monitor
 
 
+def _prices() -> tuple[pd.DataFrame, pd.Series | None]:
+    from energylab.lab import eurusd, front_prices
+
+    return cache.get("prices", lambda: (front_prices(), eurusd("2015-01-01")))
+
+
+def _legs(name: str) -> tuple[pd.Series, pd.Series] | None:
+    """The long and short sides of a spread in USD units, for the dynamic hedge-ratio model."""
+    from energylab.monitor import SPREADS
+    from energylab.monitor.spreads import _fill, _is_eur
+
+    d = SPREADS.get(name)
+    prices, fx = _prices()
+    if d is None or any(c not in prices for c in d.legs):
+        return None
+    index = prices[list(d.legs)].dropna(how="all").index
+    y = pd.Series(0.0, index=index)
+    x = pd.Series(0.0, index=index)
+    for col, coef in d.legs.items():
+        leg = _fill(prices[col], index)
+        if _is_eur(col):
+            if fx is None:
+                return None
+            leg = leg * _fill(fx, index)
+        if coef > 0:
+            y = y + coef * leg
+        else:
+            x = x - coef * leg
+    return y.dropna(), x.dropna()
+
+
+def _scorecards() -> dict:
+    from energylab.monitor import models
+
+    sp = _spreads()
+    return {name: _clean(models.scorecard(sp[name])) for name in sp.columns if sp[name].notna().sum() >= 260}
+
+
 @app.get("/api/monitor")
 def monitor() -> dict:
     from energylab.monitor import SPREADS, scan, stats
 
     sp = _spreads()
+    cards = cache.get("scorecards", _scorecards)
     rows = []
     for name in sp.columns:
         s = sp[name].dropna()
@@ -355,15 +395,75 @@ def monitor() -> dict:
             "half_life": _num(stats.half_life(recent)),
             "rv_20": _num(stats.realized_vol(s, 20, kind="diff").iloc[-1]),
             "spark": _series(s.tail(120), 4),
+            "model": cards.get(name),
         })
+    rows.sort(key=lambda r: -((r["model"] or {}).get("state", {}).get("priority") or 0))
     flags = [{"name": f.name, "severity": f.severity, "metric": f.metric, "value": _num(f.value),
               "message": f.message, "date": f.date.isoformat()} for f in scan(sp)]
     return {"spreads": rows, "flags": flags}
 
 
+def _vol_watch() -> list[dict]:
+    from energylab.monitor import ml, models, stats
+
+    out = []
+    for sym in DEFAULT_SYMBOLS:
+        try:
+            px = _front(sym)["close"].dropna()
+        except Exception:  # noqa: BLE001 - a missing source must not break the page
+            continue
+        if len(px) < 300:
+            continue
+        rv = stats.realized_vol(px, 20)
+        rv60 = stats.realized_vol(px, 60)
+        lr = np.log(px.where(px > 0)).diff()
+        hf = ml.har_forecast(px.tail(1500))
+        reg = models.current_regime(lr)
+        out.append({
+            "symbol": sym, "name": PRODUCTS[sym].name, "last": float(px.iloc[-1]),
+            "rv_20": _num(rv.iloc[-1]), "rv_60": _num(rv60.iloc[-1]),
+            "rv_pct": _num(stats.percentile_rank(rv.dropna(), 252 * 3).iloc[-1]),
+            "rv_med_3y": _num(rv.tail(756).median()),
+            "har_5d": _num(hf["har_vol"].iloc[-1]) if len(hf) else None,
+            "har_skill": _clean(hf.attrs.get("summary", {}).get("models")) if len(hf) else None,
+            "regime": reg, "spark": _series(rv.dropna().tail(250), 4),
+        })
+    return out
+
+
+@app.get("/api/monitor/vol")
+def monitor_vol() -> dict:
+    return {"products": cache.get("volwatch", _vol_watch)}
+
+
+def _curve_spread(codes: list[str], f: list[float], i: int) -> dict | None:
+    if i >= len(f):
+        return None
+    return {"label": f"{codes[0]}-{codes[i]}", "value": f[0] - f[i], "pct": (f[0] - f[i]) / f[0] * 100}
+
+
+@app.get("/api/monitor/curve")
+def monitor_curve() -> dict:
+    snap = _snapshot()
+    rows = []
+    for sym in DEFAULT_SYMBOLS:
+        codes = sorted((c for c in snap.forwards if c[:-3] == sym), key=_contract_key)
+        if len(codes) < 2:
+            continue
+        f = [snap.forwards[c] for c in codes]
+
+        m12 = _curve_spread(codes, f, min(11, len(f) - 1))
+        shape = "backwardation" if f[0] > f[min(5, len(f) - 1)] else "contango"
+        if len(f) >= 6 and (f[0] - f[1]) * (f[1] - f[min(5, len(f) - 1)]) < 0:
+            shape += " (kinked)"
+        rows.append({"symbol": sym, "name": PRODUCTS[sym].name, "front": f[0], "contracts": codes,
+                     "curve": f, "m1m2": _curve_spread(codes, f, 1), "m1m6": _curve_spread(codes, f, 5), "m1m12": m12, "shape": shape})
+    return {"asof": str(snap.asof), "products": _clean(rows)}
+
+
 @app.get("/api/monitor/{name}")
 def monitor_detail(name: str, years: int = 5) -> dict:
-    from energylab.monitor import SPREADS, stats
+    from energylab.monitor import SPREADS, models, stats
 
     sp = _spreads()
     if name not in sp:
@@ -374,6 +474,14 @@ def monitor_detail(name: str, years: int = 5) -> dict:
     cut = lambda x: x[x.index >= start]  # noqa: E731
     recent = s.tail(252)
     d = SPREADS.get(name)
+    kal = None
+    legs = _legs(name)
+    if legs is not None:
+        k = models.kalman_hedge(*legs)
+        if len(k):
+            kal = {"beta": _series(cut(k["beta"]), 4), "z": _series(cut(k["z"]).clip(-6, 6), 3),
+                   "beta_last": _num(k["beta"].iloc[-1]), "beta_1y": _num(k["beta"].tail(252).mean()),
+                   "static": 1.0}
     return {
         "name": name, "label": d.label if d else name, "unit": d.unit if d else "",
         "description": d.description if d else "",
@@ -381,6 +489,9 @@ def monitor_detail(name: str, years: int = 5) -> dict:
         "mean": _series(cut(mean), 4), "upper": _series(cut(mean + 2 * std), 4), "lower": _series(cut(mean - 2 * std), 4),
         "z": _series(cut(stats.rolling_z(s, 252)), 3), "z_seasonal": _series(cut(stats.seasonal_z(s)), 3),
         "adf": _clean(stats.adf(recent)), "half_life": _num(stats.half_life(recent)),
+        "seasonal": _clean(models.seasonal_range(s)),
+        "ou_path": _clean(models.ou_path(s)), "kalman": kal,
+        "model": cache.get("scorecards", _scorecards).get(name),
     }
 
 

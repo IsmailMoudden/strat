@@ -135,7 +135,26 @@ export interface SpreadRow {
   half_life: number | null;
   rv_20: number | null;
   spark: [string, number][];
+  model: SpreadModel | null;
 }
+
+export interface OuFit { mu: number | null; phi: number | null; sigma_eq: number | null; half_life: number | null; s_score: number | null; horizon: number; expected: number | null; expected_change: number | null; n: number }
+export interface Regime { state: number | null; probs: number[] | null }
+export interface SpreadModel {
+  z_1y: number | null; z_seasonal: number | null; pct_1y: number | null;
+  low_1y: number | null; high_1y: number | null; mean_1y: number | null;
+  half_life: number | null; adf_p: number | null; vr: number | null; vr_p: number | null; hurst: number | null;
+  ou: OuFit; rv_20: number | null; rv_pct: number | null; regime: Regime; anomaly: number[];
+  state: { level: "extreme" | "stretched" | "elevated" | "normal"; side: "rich" | "cheap"; behaviour: "mean-reverting" | "persistent"; priority: number };
+}
+
+export interface VolRow {
+  symbol: string; name: string; last: number; rv_20: number | null; rv_60: number | null; rv_pct: number | null; rv_med_3y: number | null;
+  har_5d: number | null; har_skill: Record<string, { qlike: number; vol_mae_pp: number }> | null; regime: Regime; spark: [string, number][];
+}
+export interface CurveLeg { label: string; value: number; pct: number }
+export interface CurveRow { symbol: string; name: string; front: number; contracts: string[]; curve: number[]; m1m2: CurveLeg | null; m1m6: CurveLeg | null; m1m12: CurveLeg | null; shape: string }
+export interface Seasonal { year: number | null; years: number[]; doy: number[]; current: (number | null)[]; last_year: (number | null)[]; min: (number | null)[]; max: (number | null)[]; mean: (number | null)[] }
 
 export interface Flag { name: string; severity: "alert" | "warn" | "info"; metric: string; value: number | null; message: string; date: string }
 
@@ -152,6 +171,10 @@ export interface MonitorDetail {
   z_seasonal: [string, number][];
   adf: Record<string, number | null>;
   half_life: number | null;
+  seasonal: Seasonal;
+  ou_path: { step: number[]; mean: number[]; upper: number[]; lower: number[] } | null;
+  kalman: { beta: [string, number][]; z: [string, number][]; beta_last: number | null; beta_1y: number | null; static: number } | null;
+  model: SpreadModel | null;
 }
 
 export interface MlOut {
@@ -187,6 +210,8 @@ export const api = {
   backtest: (legs: LegIn[], p: { years: number; hold_days: number; iv_rv_ratio: number; cost_per_lot: number; entry_every: "M" | "W" }) =>
     post<Backtest>("/api/trade/backtest", { legs, ...p }),
   monitor: () => req<{ spreads: SpreadRow[]; flags: Flag[] }>("/api/monitor"),
+  monitorVol: () => req<{ products: VolRow[] }>("/api/monitor/vol"),
+  monitorCurve: () => req<{ asof: string; products: CurveRow[] }>("/api/monitor/curve"),
   monitorDetail: (name: string, years = 5) => req<MonitorDetail>(`/api/monitor/${name}?years=${years}`),
   monitorMl: (name: string, years = 5) => req<MlOut>(`/api/monitor/${name}/ml?years=${years}`),
   news: (q: string, days = 7) => req<{ items: NewsItem[] }>(`/api/news?q=${encodeURIComponent(q)}&days=${days}`),

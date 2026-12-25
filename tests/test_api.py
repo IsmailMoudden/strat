@@ -38,8 +38,12 @@ def client(monkeypatch):
     monkeypatch.setattr(server, "_snapshot", lambda: snap)
     monkeypatch.setattr(server, "_surfaces", lambda: surfaces)
     monkeypatch.setattr(server, "_front", front)
+    prices = pd.DataFrame({"CL": _closes(3, 70.0), "BZ": _closes(4, 75.0), "RB": _closes(5, 2.2), "HO": _closes(6, 2.5)})
     monkeypatch.setattr(server, "_spreads", lambda: spreads)
-    return TestClient(server.app)
+    monkeypatch.setattr(server, "_prices", lambda: (prices, None))
+    server.cache.clear()
+    yield TestClient(server.app)
+    server.cache.clear()
 
 
 CALL_SPREAD = [
@@ -90,9 +94,23 @@ def test_backtest(client):
 def test_monitor(client):
     m = client.get("/api/monitor").json()
     assert {s["name"] for s in m["spreads"]} == {"crack_321", "brent_wti"}
+    card = m["spreads"][0]["model"]
+    assert card["state"]["level"] in {"extreme", "stretched", "elevated", "normal"}
+    assert {"ou", "vr", "hurst", "regime", "anomaly"} <= set(card)
     d = client.get("/api/monitor/crack_321?years=2").json()
     assert d["series"] and d["z"]
+    assert len(d["seasonal"]["doy"]) == 365
+    assert d["kalman"] and d["kalman"]["beta"]
     assert client.get("/api/monitor/nope").status_code == 404
+
+
+def test_monitor_vol_and_curve(client):
+    v = client.get("/api/monitor/vol").json()["products"]
+    assert {p["symbol"] for p in v} >= {"CL", "NG"}
+    assert all(p["rv_20"] > 0 for p in v)
+    c = client.get("/api/monitor/curve").json()["products"]
+    cl = next(p for p in c if p["symbol"] == "CL")
+    assert cl["m1m2"]["value"] == pytest.approx(1.0) and cl["shape"].startswith("backwardation")
 
 
 def test_ai_status(client):
