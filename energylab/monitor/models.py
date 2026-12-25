@@ -208,22 +208,24 @@ def classify(z: float | None, z_seas: float | None, adf_p: float | None, hl: flo
     return {"level": level, "side": side, "behaviour": behaviour, "priority": float(m)}
 
 
-def scorecard(s: pd.Series) -> dict:
-    """All readouts for one spread or price series, computed on its daily history."""
+def scorecard(s: pd.Series, z_window: int = 252, seasonal: bool = True) -> dict:
+    """All readouts for one spread or price series, computed on its daily history. For a single pair of
+    contracts (a calendar spread) pass a short ``z_window`` and ``seasonal=False``: over a long window
+    its value mostly reflects the time left to expiry, and it has no multi-year seasonal history."""
     s = s.dropna()
     recent = s.tail(252)
     ou = ou_fit(s)
     vr = variance_ratio(s)
     adf = stats.adf(recent)
-    z = stats.rolling_z(s, 252).iloc[-1]
-    zs = stats.seasonal_z(s).iloc[-1]
+    z = stats.rolling_z(s, z_window, min_periods=min(60, z_window)).iloc[-1]
+    zs = stats.seasonal_z(s).iloc[-1] if seasonal else np.nan
     hl = stats.half_life(recent)
     chg = s.diff()
     rv = stats.realized_vol(s, 20, kind="diff")
     rv_pct = stats.percentile_rank(rv.dropna(), 252).iloc[-1] if rv.notna().sum() > 30 else np.nan
     lo, hi = recent.min(), recent.max()
     out = {
-        "z_1y": z, "z_seasonal": zs, "pct_1y": stats.percentile_rank(s, 252).iloc[-1],
+        "z_1y": z, "z_window": z_window, "z_seasonal": zs, "pct_1y": stats.percentile_rank(s, 252).iloc[-1],
         "low_1y": lo, "high_1y": hi, "mean_1y": recent.mean(),
         "half_life": hl, "adf_p": adf["pvalue"], "vr": vr["vr"], "vr_p": vr["pvalue"], "hurst": hurst(s),
         "ou": ou, "rv_20": rv.iloc[-1], "rv_pct": rv_pct,

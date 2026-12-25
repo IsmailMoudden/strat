@@ -13,6 +13,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const doyLabel = (d: number) => { const dt = new Date(Date.UTC(2025, 0, d)); return `${dt.getUTCDate()} ${MONTHS[dt.getUTCMonth()]}`; };
 const hl = (v: number | null | undefined) => (v == null || !Number.isFinite(v) || v > 500 ? "—" : `${v.toFixed(0)}d`);
 const num = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
+const zLabel = (w: number | undefined) => (w && w < 252 ? "3m" : "1y");
+const GROUPS = ["Cracks", "Products", "Regional", "Inter-commodity", "Calendar"];
 
 // ---------------------------------------------------------------- small visual atoms
 
@@ -79,7 +81,7 @@ function headline(r: SpreadRow): string {
   const m = r.model;
   if (!m) return "";
   const parts: string[] = [];
-  if (num(m.z_1y)) parts.push(`${fixed(m.z_1y, 1, true)}σ vs 1y`);
+  if (num(m.z_1y)) parts.push(`${fixed(m.z_1y, 1, true)}σ vs ${zLabel(m.z_window)}`);
   if (num(m.z_seasonal)) parts.push(`${fixed(m.z_seasonal, 1, true)}σ vs season`);
   if (m.state.behaviour === "mean-reverting" && num(m.ou.expected_change)) parts.push(`OU drift ${fixed(m.ou.expected_change, 2, true)} in ${m.ou.horizon}d`);
   else parts.push("no reliable mean reversion over 1y");
@@ -94,8 +96,8 @@ function WatchCard({ r, flags, sel, onSel }: { r: SpreadRow; flags: Flag[]; sel:
   return (
     <div className={`wcard ${sel ? "sel" : ""}`} onClick={onSel} style={{ borderTopColor: st ? LEVEL_COLOR[st.level] : "var(--line)" }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-        <span style={{ fontWeight: 600, fontSize: 13 }}>{r.label}</span>
-        <span className="dim" style={{ fontSize: 10.5 }}>{r.unit}</span>
+        <span style={{ fontWeight: 600, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={`${r.label}\n${r.description}`}>{r.label.split(" · ")[0]}</span>
+        <span className="dim" style={{ fontSize: 10.5, whiteSpace: "nowrap" }}>{r.unit}</span>
         <span style={{ flex: 1 }} />
         {worst && <span className={`sev ${worst}`} title={flags.map((f) => f.message).join("\n")}>{flags.length} flag{flags.length > 1 ? "s" : ""}</span>}
       </div>
@@ -126,7 +128,13 @@ function WatchCard({ r, flags, sel, onSel }: { r: SpreadRow; flags: Flag[]; sel:
           <Metric k="Anomaly" v={fixed(anomaly, 2)} warn={num(anomaly) && anomaly > 0} hint="Isolation Forest, max over the last 5 days; above 0 = unusual vs the last 3y" />
         </div>
       </>}
-      <div className="dim" style={{ fontSize: 10, marginTop: 6 }}>as of {r.date}</div>
+      <div className="dim" style={{ fontSize: 10, marginTop: 6, display: "flex", gap: 8 }}>
+        <span className="grp">{r.group}</span>
+        {r.legs && <span className="mono" title={r.legs.map((l) => `${l.coef > 0 ? "+" : "−"}${Math.abs(l.coef) === 1 ? "" : Math.abs(l.coef).toFixed(2) + "·"}${l.contract}`).join(" ")}>
+          {r.legs.length > 2 ? r.label.split(" · ")[1] : r.legs.map((l) => `${l.coef > 0 ? "+" : "−"}${l.contract}`).join(" ")}</span>}
+        <span style={{ flex: 1 }} />
+        <span>as of {r.date}</span>
+      </div>
     </div>
   );
 }
@@ -142,6 +150,7 @@ export function Monitor() {
   const [sel, setSel] = useState<string | null>(null);
   const [years, setYears] = useState(5);
   const [fam, setFam] = useState<string | null>(null);
+  const [grp, setGrp] = useState<string | null>(null);
 
   useEffect(() => { mon.run(); vol.run(); curve.run(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!sel && mon.data?.spreads.length) setSel(mon.data.spreads[0].name); }, [mon.data, sel]);
@@ -191,9 +200,19 @@ export function Monitor() {
       </section>
 
       {/* ---------------- watch cards */}
-      <SectionTitle title="Spreads" sub="sorted by distance from normal · gauge: ▼ z 1y · ○ seasonal z · ┆ OU s-score · shaded = ±2σ" />
+      <SectionTitle
+        title="Spreads"
+        sub="sorted by distance from normal · gauge: ▼ z (1y; 3m for calendar spreads) · ○ seasonal z · ┆ OU s-score · shaded = ±2σ"
+        right={<div className="chips">
+          <button className={`chip ${grp == null ? "on" : ""}`} onClick={() => setGrp(null)}>All {mon.data ? mon.data.spreads.length : ""}</button>
+          {GROUPS.map((g) => {
+            const n = mon.data?.spreads.filter((r) => r.group === g).length ?? 0;
+            return n ? <button key={g} className={`chip ${grp === g ? "on" : ""}`} onClick={() => setGrp(g)}>{g} {n}</button> : null;
+          })}
+        </div>}
+      />
       <div className="wgrid">
-        {mon.data?.spreads.map((r) => <WatchCard key={r.name} r={r} flags={flagsBy.get(r.name) ?? []} sel={r.name === sel} onSel={() => pick(r.name)} />)}
+        {mon.data?.spreads.filter((r) => !grp || r.group === grp).map((r) => <WatchCard key={r.name} r={r} flags={flagsBy.get(r.name) ?? []} sel={r.name === sel} onSel={() => pick(r.name)} />)}
         {!mon.data && mon.loading && <div className="empty" style={{ gridColumn: "1 / -1", height: 120 }}>Computing models…</div>}
       </div>
 
@@ -237,8 +256,8 @@ export function Monitor() {
         </div>}
       />
       <div className="lib-legend">
-        <span><StatusBadge s="live" /> computed on this page</span>
-        <span><StatusBadge s="code" /> in the code base, not on this page</span>
+        <span><StatusBadge s="live" /> computed in the lab (Monitor, Models, Edge)</span>
+        <span><StatusBadge s="code" /> in the code base, not on a screen yet</span>
         <span><StatusBadge s="next" /> roadmap: free data, model to build</span>
       </div>
       <div className="lgrid">
@@ -259,7 +278,9 @@ export function Monitor() {
       </div>
       <div className="note" style={{ padding: "4px 2px 16px" }}>
         All readouts are fitted on past data only and describe the current state against history. They are diagnostics for a desk, not trade signals.
-        Spreads are built from continuous front-month series, so contract rolls can show up as jumps.
+        Cracks, product, regional and inter-commodity spreads are built from continuous front-month series, so contract rolls can show up as jumps.
+        Calendar spreads use one named pair of live contracts (about four years of history each): their z-score uses three months, because over a longer window
+        the value mostly reflects the time left to expiry.
       </div>
     </div>
   );
@@ -335,13 +356,13 @@ function Detail({ d, flags, ml, mlLoading, mlError, runMl }: { d: MonitorDetail;
       series: [
         { type: "line", data: d.upper, color: "#2c333c", width: 1, title: "+2σ", priceLine: false },
         { type: "line", data: d.lower, color: "#2c333c", width: 1, title: "−2σ", priceLine: false },
-        { type: "line", data: d.mean, color: "#6f7883", width: 1, title: "1y mean", priceLine: false },
+        { type: "line", data: d.mean, color: "#6f7883", width: 1, title: `${zLabel(d.z_window)} mean`, priceLine: false },
         { type: "line", data: d.series, color: "#338ced", width: 2, title: d.unit },
       ], weight: 3,
     },
     {
       series: [
-        { type: "line", data: d.z, color: "#338ced", width: 1, title: "z 1y" },
+        { type: "line", data: d.z, color: "#338ced", width: 1, title: `z ${zLabel(d.z_window)}` },
         { type: "line", data: d.z_seasonal, color: "#e76624", width: 1, title: "seasonal z" },
       ], weight: 1.3, hlines: [{ value: 2, color: "#2c333c" }, { value: 0, color: "#6f7883" }, { value: -2, color: "#2c333c" }],
     },
@@ -358,7 +379,7 @@ function Detail({ d, flags, ml, mlLoading, mlError, runMl }: { d: MonitorDetail;
     <>
       <div className="detail-grid">
         <section className="panel" style={{ height: 470 }}>
-          <div className="panel-h"><span className="title">History</span><span className="spacer" /><span style={{ textTransform: "none" }}>1y mean ±2σ · z 1y and seasonal z</span></div>
+          <div className="panel-h"><span className="title">History</span><span className="spacer" /><span style={{ textTransform: "none" }}>{zLabel(d.z_window)} mean ±2σ · z {zLabel(d.z_window)}{d.z_window < 252 ? "" : " and seasonal z"}</span></div>
           <div style={{ flex: 1, minHeight: 0 }}><TimeChart panes={panes} /></div>
         </section>
         <section className="panel" style={{ height: 470 }}>
@@ -368,7 +389,7 @@ function Detail({ d, flags, ml, mlLoading, mlError, runMl }: { d: MonitorDetail;
               <div className="kpis" style={{ border: "1px solid var(--line)", borderRadius: 3, overflow: "hidden" }}>
                 <div className="kpi"><div className="k">Last</div><div className="v">{fixed(last, 2)}</div><div className="s">{d.unit}</div></div>
                 <div className="kpi"><div className="k">State</div><div className="v" style={{ color: LEVEL_COLOR[m.state.level], fontSize: 13 }}>{m.state.level}</div><div className="s">{m.state.side} · {m.state.behaviour}</div></div>
-                <div className="kpi"><div className="k">z 1y / seasonal</div><div className="v">{fixed(m.z_1y, 2, true)} / {fixed(m.z_seasonal, 2, true)}</div><div className="s">pctl {num(m.pct_1y) ? m.pct_1y.toFixed(0) : "—"}</div></div>
+                <div className="kpi"><div className="k">z {zLabel(m.z_window)} / seasonal</div><div className="v">{fixed(m.z_1y, 2, true)} / {fixed(m.z_seasonal, 2, true)}</div><div className="s">pctl {num(m.pct_1y) ? m.pct_1y.toFixed(0) : "—"}</div></div>
                 <div className="kpi"><div className="k">OU mean · σeq</div><div className="v">{fixed(m.ou.mu, 2)}</div><div className="s">σ {fixed(m.ou.sigma_eq, 2)} · s {fixed(m.ou.s_score, 2, true)}</div></div>
                 <div className="kpi"><div className="k">OU {m.ou.horizon}d implied</div><div className="v">{fixed(m.ou.expected, 2)}</div><div className="s">{fixed(m.ou.expected_change, 2, true)} · HL {hl(m.ou.half_life)}</div></div>
                 <div className="kpi"><div className="k">ADF p · VR(10)</div><div className="v">{fixed(m.adf_p, 3)}</div><div className="s">VR {fixed(m.vr, 2)} (p {fixed(m.vr_p, 2)}) · H {fixed(m.hurst, 2)}</div></div>
@@ -448,7 +469,7 @@ function Interpretation({ d }: { d: MonitorDetail }) {
   if (!m) return null;
   const lines: string[] = [];
   const z = m.z_1y, zs = m.z_seasonal;
-  if (num(z)) lines.push(`${d.label} is ${Math.abs(z).toFixed(1)}σ ${z > 0 ? "above" : "below"} its 1-year mean${num(zs) ? ` and ${Math.abs(zs).toFixed(1)}σ ${zs > 0 ? "above" : "below"} its seasonal norm` : ""}.`);
+  if (num(z)) lines.push(`${d.label} is ${Math.abs(z).toFixed(1)}σ ${z > 0 ? "above" : "below"} its ${d.z_window < 252 ? "3-month" : "1-year"} mean${num(zs) ? ` and ${Math.abs(zs).toFixed(1)}σ ${zs > 0 ? "above" : "below"} its seasonal norm` : ""}.`);
   if (m.state.behaviour === "mean-reverting" && num(m.ou.half_life)) {
     lines.push(`Over the past year it has mean-reverted with a half-life near ${m.ou.half_life.toFixed(0)} trading days; the OU fit implies ${fixed(m.ou.expected_change, 2, true)} over ${m.ou.horizon} days if that persists.`);
   } else {
@@ -458,6 +479,7 @@ function Interpretation({ d }: { d: MonitorDetail }) {
     lines.push(`The dynamic hedge ratio (${d.kalman.beta_last.toFixed(2)}) is away from the static ${d.kalman.static}: the quoted spread carries outright exposure.`);
   }
   if (num(m.rv_pct) && m.rv_pct > 85) lines.push(`Volatility of daily changes is in the top ${Math.max(1, 100 - m.rv_pct).toFixed(0)}% of the year: widen thresholds and size down.`);
+  if (d.legs) lines.push(`This is one pair of live contracts (${d.legs.map((l) => l.contract).join(", ")}), so its history mixes market moves with the drift of a time spread as expiry approaches; the regional and continuous spreads have the long history.`);
   if (m.anomaly.length && Math.max(...m.anomaly) > 0) lines.push("The Isolation Forest flags a recent day as unusual: check for a roll or bad print before acting.");
   return <div className="interp">{lines.map((l, i) => <p key={i}>{l}</p>)}</div>;
 }

@@ -6,16 +6,20 @@ import { Spark } from "./components/XYChart";
 import { Structure } from "./views/Structure";
 import { Curves } from "./views/Curves";
 import { Monitor } from "./views/Monitor";
+import { Models } from "./views/Models";
+import { Edge } from "./views/Edge";
 import { News } from "./views/News";
 import { Notes } from "./views/Notes";
 
-export type View = "structure" | "curves" | "monitor" | "news" | "notes";
+export type View = "structure" | "curves" | "monitor" | "models" | "edge" | "news" | "notes";
 export interface Leg extends LegIn { id: number }
 
 const VIEWS: { id: View; label: string; icon: React.ReactNode }[] = [
   { id: "structure", label: "Struct", icon: <path d="M3 17 L8 11 L12 14 L17 6 M3 3 v14 h14" /> },
   { id: "curves", label: "Curves", icon: <path d="M3 14 C7 6, 11 6, 17 9 M3 17 h14" /> },
   { id: "monitor", label: "Monitor", icon: <path d="M3 10 h3 l2 -5 l4 10 l2 -5 h3" /> },
+  { id: "models", label: "Models", icon: <path d="M3 15 C6 15, 7 5, 10 5 S14 15, 17 15 M3 17 h14" /> },
+  { id: "edge", label: "Edge", icon: <path d="M3 16 L7 11 L10 13 L16 5 M12 5 h4 v4" /> },
   { id: "news", label: "News", icon: <path d="M4 4 h12 v12 h-12 z M7 8 h6 M7 11 h6 M7 14 h4" /> },
   { id: "notes", label: "Data", icon: <path d="M10 3 a7 7 0 1 0 0.01 0 M10 9 v5 M10 6.5 v0.5" /> },
 ];
@@ -124,6 +128,8 @@ export function App() {
         {market && view === "structure" && <Structure {...ctx} market={market} />}
         {market && view === "curves" && <Curves {...ctx} market={market} />}
         {market && view === "monitor" && <Monitor />}
+        {market && view === "models" && <Models product={product} setProduct={setProduct} />}
+        {market && view === "edge" && <Edge />}
         {market && view === "news" && <News />}
         {market && view === "notes" && <Notes market={market} ai={ai} />}
       </main>
@@ -131,7 +137,7 @@ export function App() {
       <footer className="footer">
         <span><kbd>/</kbd> ticket</span>
         <span><kbd>1</kbd>–<kbd>6</kbd> analysis tabs</span>
-        <span><kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>5</kbd> screens</span>
+        <span><kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>7</kbd> screens</span>
         <span><kbd>?</kbd> syntax</span>
         <span style={{ flex: 1 }} />
         <span>Research tool · Yahoo prices are delayed · vols are realized-vol proxies with a parametric skew, not market implied</span>

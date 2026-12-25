@@ -120,11 +120,17 @@ export interface Backtest {
   params: Record<string, any>;
 }
 
+export interface CalLeg { contract: string; coef: number }
+
 export interface SpreadRow {
   name: string;
   label: string;
   unit: string;
   description: string;
+  group: string;
+  legs?: CalLeg[] | null;
+  start: string;
+  z_window: number;
   last: number;
   date: string;
   chg_1d: number | null;
@@ -141,7 +147,7 @@ export interface SpreadRow {
 export interface OuFit { mu: number | null; phi: number | null; sigma_eq: number | null; half_life: number | null; s_score: number | null; horizon: number; expected: number | null; expected_change: number | null; n: number }
 export interface Regime { state: number | null; probs: number[] | null }
 export interface SpreadModel {
-  z_1y: number | null; z_seasonal: number | null; pct_1y: number | null;
+  z_1y: number | null; z_window: number; z_seasonal: number | null; pct_1y: number | null;
   low_1y: number | null; high_1y: number | null; mean_1y: number | null;
   half_life: number | null; adf_p: number | null; vr: number | null; vr_p: number | null; hurst: number | null;
   ou: OuFit; rv_20: number | null; rv_pct: number | null; regime: Regime; anomaly: number[];
@@ -163,6 +169,9 @@ export interface MonitorDetail {
   label: string;
   unit: string;
   description: string;
+  group: string;
+  legs?: CalLeg[] | null;
+  z_window: number;
   series: [string, number][];
   mean: [string, number][];
   upper: [string, number][];
@@ -202,6 +211,54 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 
 const post = <T,>(path: string, body: unknown) => req<T>(path, { method: "POST", body: JSON.stringify(body) });
 
+
+// ---------------------------------------------------------------- stochastic models
+
+export type Series = [string, number][];
+export interface Ranked { model: string; key: string; loglik: number; aic: number; bic: number; k: number; d_aic: number }
+export interface GarchFit {
+  omega: number; alpha: number; beta: number; persistence: number; half_life: number | null;
+  long_run_vol: number; current_vol: number; term: { days: number[]; inst: number[]; avg: number[] };
+  cond_vol: Series; aic: number;
+}
+export interface MarkovFit {
+  error?: string;
+  regimes?: { mean: number; vol: number; stay: number; duration: number | null }[];
+  p_stressed?: number; share_stressed?: number; filtered?: Series; smoothed?: Series;
+}
+export interface CurveFit {
+  spot: number; kappa: number; half_life_years: number; long_run: number | null; seasonal_amp_pct: number | null;
+  rmse_pct: number; T: number[]; market: number[]; fit: number[]; grid: number[]; grid_fit: number[]; contracts: string[];
+}
+export interface HorseRow { model: string; qlike: number; mz_r2: number; mean_vol: number; vs_ewma: number | null }
+export interface ModelsOut {
+  symbol: string; name: string; unit: string; last: number; date: string; n: number; start: string;
+  ranking: Ranked[];
+  gbm: { mu: number; sigma: number };
+  t: { nu: number; sigma: number; kurtosis: number; skew: number };
+  ou: { kappa: number | null; theta: number | null; sigma: number | null; half_life: number | null; b: number | null; last: number };
+  merton: { mu: number; sigma: number; lambda: number; jump_mean: number; jump_std: number; jump_share: number; total_vol: number };
+  garch: GarchFit; markov: MarkovFit; curve: CurveFit | null; rv20: Series;
+  horse: { rows: HorseRow[]; test_start: string; n: number; series: Record<string, Series>; realised: Series };
+}
+export interface SimOut {
+  model: string; s0: number; horizon: number; n_paths: number; days: number[];
+  bands: Record<"p5" | "p25" | "p50" | "p75" | "p95", number[]>;
+  sample: number[][]; hist: { edges: number[]; counts: number[] };
+  terminal: { mean: number; std: number; p5: number; p95: number; var95: number; es95: number; vol_realised: number; skew: number; kurt: number };
+  levels: { level: number; p_end_beyond: number; p_touch: number; side: "above" | "below" }[];
+}
+
+// ---------------------------------------------------------------- sources of return
+
+export interface EdgeRow {
+  instrument: string; name: string; kind: string; source: string; label: string; ref: string;
+  signal: number | null; signal_text: string; side: "long" | "short" | null; strength: number | null;
+  sharpe: number | null; sharpe_3y: number | null; hit: number | null; years: number; se: number | null; t_stat: number | null;
+  score: number; equity: number[];
+  months?: Record<string, { mean: number; hit: number; t: number | null; n: number }>;
+}
+
 export const api = {
   market: () => req<Market>("/api/market"),
   refresh: () => post<{ ok: boolean }>("/api/market/refresh", {}),
@@ -214,6 +271,10 @@ export const api = {
   monitorCurve: () => req<{ asof: string; products: CurveRow[] }>("/api/monitor/curve"),
   monitorDetail: (name: string, years = 5) => req<MonitorDetail>(`/api/monitor/${name}?years=${years}`),
   monitorMl: (name: string, years = 5) => req<MlOut>(`/api/monitor/${name}/ml?years=${years}`),
+  models: (symbol: string) => req<ModelsOut>(`/api/models/${symbol}`),
+  simulate: (symbol: string, p: { model: string; horizon: number; levels: number[]; drift: boolean; paths?: number }) =>
+    req<SimOut>(`/api/models/${symbol}/simulate?model=${p.model}&horizon=${p.horizon}&levels=${p.levels.join(",")}&drift=${p.drift}&paths=${p.paths ?? 4000}`),
+  edge: () => req<{ rows: EdgeRow[]; target_vol: number }>("/api/edge"),
   news: (q: string, days = 7) => req<{ items: NewsItem[] }>(`/api/news?q=${encodeURIComponent(q)}&days=${days}`),
   aiStatus: () => req<{ available: boolean; model: string }>("/api/ai/status"),
   aiParse: (text: string) => post<{ trade: { legs: LegIn[] }; assumptions: string[]; clarifications: string[] }>("/api/ai/parse", { text }),

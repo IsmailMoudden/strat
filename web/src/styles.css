@@ -279,3 +279,9 @@ select.cell-in { text-align: left; cursor: pointer; appearance: none; }
 .lcard { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; font-size: 11.5px; display: flex; flex-direction: column; }
 .refs { margin-top: auto; padding-top: 8px; font-size: 10.5px; color: var(--text-3); line-height: 1.5; font-style: italic; }
 .refs div + div { margin-top: 2px; }
+
+/* models + edge */
+.kk { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+.grp { font: 9.5px var(--mono); color: var(--text-3); border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; margin-left: 4px; white-space: nowrap; }
+.grid.heat td.num { font-variant-numeric: tabular-nums; }
+.grid td.click { cursor: pointer; }

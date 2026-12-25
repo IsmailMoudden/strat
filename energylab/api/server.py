@@ -88,10 +88,49 @@ def _front(symbol: str) -> pd.DataFrame:
     return cache.get(f"hist:{symbol}", lambda: yahoo.history(product.yahoo_continuous))
 
 
-def _spreads() -> pd.DataFrame:
-    from energylab.lab import spread_frame
+def _calendar() -> tuple[pd.DataFrame, dict]:
+    """Calendar and same-tenor spreads from individual contracts, with their labels and legs."""
+    from energylab.data import yahoo
+    from energylab.monitor import calendar
 
-    return cache.get("spreads", spread_frame)
+    def build():
+        return calendar.frame(dt.date.today(), lambda t: yahoo.history(t, start="2022-01-01")["close"])
+
+    return cache.get("calendar", build)
+
+
+def _spreads() -> pd.DataFrame:
+    """Continuous-series spreads plus contract-based calendar spreads, one column each."""
+
+    def build() -> pd.DataFrame:
+        from energylab.lab import spread_frame
+
+        sp = spread_frame()
+        try:
+            cal, _ = _calendar()
+        except Exception as exc:  # noqa: BLE001 - calendar spreads are optional
+            log.warning("calendar spreads unavailable: %s", exc)
+            return sp
+        return pd.concat([sp, cal], axis=1).sort_index() if not cal.empty else sp
+
+    return cache.get("spreads", build)
+
+
+def _meta(name: str) -> dict:
+    """Label, unit, description and group of a spread column."""
+    from energylab.monitor import SPREADS
+    from energylab.monitor.calendar import CALENDARS
+
+    d = SPREADS.get(name)
+    if d is not None:
+        return {"label": d.label, "unit": d.unit, "description": d.description, "group": d.group}
+    if name in CALENDARS:
+        m = _calendar()[1].get(name)
+        if m:
+            return m
+        c = CALENDARS[name]
+        return {"label": c.label, "unit": c.unit, "description": c.description, "group": c.group}
+    return {"label": name, "unit": "", "description": "", "group": "Other"}
 
 
 def _num(x) -> float | None:
@@ -368,12 +407,27 @@ def _scorecards() -> dict:
     from energylab.monitor import models
 
     sp = _spreads()
-    return {name: _clean(models.scorecard(sp[name])) for name in sp.columns if sp[name].notna().sum() >= 260}
+    out = {}
+    for name in sp.columns:
+        if sp[name].notna().sum() < 260:
+            continue
+        kw = {"z_window": CAL_Z_WINDOW, "seasonal": False} if _is_calendar(name) else {}
+        out[name] = _clean(models.scorecard(sp[name], **kw))
+    return out
+
+
+CAL_Z_WINDOW = 63  # calendar spreads: z over 3 months, since a single contract pair drifts with time to expiry
+
+
+def _is_calendar(name: str) -> bool:
+    from energylab.monitor.calendar import CALENDARS
+
+    return name in CALENDARS
 
 
 @app.get("/api/monitor")
 def monitor() -> dict:
-    from energylab.monitor import SPREADS, scan, stats
+    from energylab.monitor import scan, stats
 
     sp = _spreads()
     cards = cache.get("scorecards", _scorecards)
@@ -382,15 +436,17 @@ def monitor() -> dict:
         s = sp[name].dropna()
         if len(s) < 30:
             continue
-        d = SPREADS.get(name)
+        m = _meta(name)
         recent = s.tail(252)
+        cal = _is_calendar(name)
+        zw = CAL_Z_WINDOW if cal else 252
         rows.append({
-            "name": name, "label": d.label if d else name, "unit": d.unit if d else "",
-            "description": d.description if d else "",
+            "name": name, "label": m["label"], "unit": m["unit"], "description": m["description"],
+            "group": m["group"], "legs": m.get("legs"), "start": s.index[0].strftime("%Y-%m-%d"),
             "last": float(s.iloc[-1]), "date": s.index[-1].strftime("%Y-%m-%d"),
             "chg_1d": _num(s.iloc[-1] - s.iloc[-2]), "chg_5d": _num(s.iloc[-1] - s.iloc[-6]) if len(s) > 6 else None,
-            "z_1y": _num(stats.rolling_z(s, 252).iloc[-1]),
-            "z_seasonal": _num(stats.seasonal_z(s).iloc[-1]),
+            "z_1y": _num(stats.rolling_z(s, zw, min_periods=min(60, zw)).iloc[-1]), "z_window": zw,
+            "z_seasonal": None if cal else _num(stats.seasonal_z(s).iloc[-1]),
             "pct_1y": _num(stats.percentile_rank(s, 252).iloc[-1]),
             "half_life": _num(stats.half_life(recent)),
             "rv_20": _num(stats.realized_vol(s, 20, kind="diff").iloc[-1]),
@@ -399,7 +455,8 @@ def monitor() -> dict:
         })
     rows.sort(key=lambda r: -((r["model"] or {}).get("state", {}).get("priority") or 0))
     flags = [{"name": f.name, "severity": f.severity, "metric": f.metric, "value": _num(f.value),
-              "message": f.message, "date": f.date.isoformat()} for f in scan(sp)]
+              "message": f.message.replace(f.name, _meta(f.name)["label"], 1) if f.message.startswith(f.name) else f.message,
+              "date": f.date.isoformat()} for f in scan(sp)]
     return {"spreads": rows, "flags": flags}
 
 
@@ -463,17 +520,20 @@ def monitor_curve() -> dict:
 
 @app.get("/api/monitor/{name}")
 def monitor_detail(name: str, years: int = 5) -> dict:
-    from energylab.monitor import SPREADS, models, stats
+    from energylab.monitor import models, stats
 
     sp = _spreads()
     if name not in sp:
         raise HTTPException(404, f"unknown spread {name}")
     s = sp[name].dropna()
     start = s.index[-1] - pd.DateOffset(years=years)
-    mean, std = s.rolling(252, min_periods=60).mean(), s.rolling(252, min_periods=60).std()
+    win = CAL_Z_WINDOW if _is_calendar(name) else 252
+    mean, std = s.rolling(win, min_periods=min(60, win)).mean(), s.rolling(win, min_periods=min(60, win)).std()
     cut = lambda x: x[x.index >= start]  # noqa: E731
     recent = s.tail(252)
-    d = SPREADS.get(name)
+    meta = _meta(name)
+    cal = _is_calendar(name)
+    zw = CAL_Z_WINDOW if cal else 252
     kal = None
     legs = _legs(name)
     if legs is not None:
@@ -483,11 +543,12 @@ def monitor_detail(name: str, years: int = 5) -> dict:
                    "beta_last": _num(k["beta"].iloc[-1]), "beta_1y": _num(k["beta"].tail(252).mean()),
                    "static": 1.0}
     return {
-        "name": name, "label": d.label if d else name, "unit": d.unit if d else "",
-        "description": d.description if d else "",
+        "name": name, "label": meta["label"], "unit": meta["unit"], "description": meta["description"],
+        "group": meta["group"], "legs": meta.get("legs"),
         "series": _series(cut(s), 4),
         "mean": _series(cut(mean), 4), "upper": _series(cut(mean + 2 * std), 4), "lower": _series(cut(mean - 2 * std), 4),
-        "z": _series(cut(stats.rolling_z(s, 252)), 3), "z_seasonal": _series(cut(stats.seasonal_z(s)), 3),
+        "z": _series(cut(stats.rolling_z(s, zw, min_periods=min(60, zw))), 3), "z_window": zw,
+        "z_seasonal": [] if cal else _series(cut(stats.seasonal_z(s)), 3),
         "adf": _clean(stats.adf(recent)), "half_life": _num(stats.half_life(recent)),
         "seasonal": _clean(models.seasonal_range(s)),
         "ou_path": _clean(models.ou_path(s)), "kalman": kal,
@@ -522,6 +583,140 @@ def monitor_ml(name: str, years: int = 5) -> dict:
         out["har"] = {"summary": _clean(hf.attrs.get("summary", {})),
                       "forecast": {c: _series(hf[c][hf.index >= start], 4) for c in hf.columns if c.endswith("_vol")}}
     return out
+
+
+# ---------------------------------------------------------------- stochastic models
+
+SEASONAL = ("NG", "HO", "RB", "TTF")
+
+
+def _fits(symbol: str) -> dict:
+    from energylab import stochastic as st
+
+    return cache.get(f"fits:{symbol}", lambda: st.analyse(_front(symbol)["close"].dropna(), symbol))
+
+
+def _curve_inputs(symbol: str) -> tuple[list[str], list[float], list[float]]:
+    snap = _snapshot()
+    codes = sorted((c for c in snap.forwards if c[:-3] == symbol), key=_contract_key)
+    T = [year_fraction(snap.asof, future_expiry(symbol, *parse_contract(c)[1:])) for c in codes]
+    return codes, T, [snap.forwards[c] for c in codes]
+
+
+def _models(symbol: str) -> dict:
+    from energylab import stochastic as st
+    from energylab.monitor import stats
+
+    px = _front(symbol)["close"].dropna()
+    a = _fits(symbol)
+    f = a["fits"]
+    since = px.index[-1] - pd.DateOffset(years=3)
+    cut = lambda x: x[x.index >= since]  # noqa: E731
+    codes, T, F = _curve_inputs(symbol)
+    phase = [(parse_contract(c)[2] - 0.5) / 12 for c in codes] if symbol in SEASONAL else None
+    curve = st.fit_schwartz_curve(T, F, phase) if codes else None
+    if curve:
+        curve["contracts"] = [c for c, t, p in zip(codes, T, F, strict=True) if t > 0 and p > 0]
+    hr = st.vol_horse_race(a["returns"])
+    g = f["garch"]
+    mk = f["markov"]
+    markov = {"error": mk["error"]} if "error" in mk else {
+        **{k: v for k, v in mk.items() if k not in ("filtered", "smoothed")},
+        "filtered": _series(cut(mk["filtered"]), 3), "smoothed": _series(cut(mk["smoothed"]), 3)}
+    rv = stats.realized_vol(px, 20)
+    return _clean({
+        "symbol": symbol, "name": PRODUCTS[symbol].name, "unit": PRODUCTS[symbol].unit,
+        "last": float(px.iloc[-1]), "date": px.index[-1].strftime("%Y-%m-%d"), "n": a["n"], "start": a["start"],
+        "ranking": a["ranking"], "gbm": f["gbm"], "t": f["t"], "ou": f["ou"],
+        "merton": {k: v for k, v in f["merton"].items() if k != "daily"},
+        "garch": {**{k: v for k, v in g.items() if k not in ("cond_vol", "std_resid")},
+                  "cond_vol": _series(cut(g["cond_vol"]), 4)},
+        "markov": markov, "curve": curve, "rv20": _series(cut(rv), 4),
+        "horse": {"rows": hr["rows"], "test_start": hr["test_start"], "n": hr["n"],
+                  "series": {k: _series(v.tail(500), 4) for k, v in hr["series"].items()},
+                  "realised": _series(hr["realised"].tail(500), 4)},
+    })
+
+
+@app.get("/api/models/{symbol}")
+def models_view(symbol: str) -> dict:
+    sym = symbol.upper()
+    if sym not in PRODUCTS:
+        raise HTTPException(404, f"unknown product {symbol}")
+    return cache.get(f"models:{sym}", lambda: _models(sym))
+
+
+@app.get("/api/models/{symbol}/simulate")
+def models_simulate(symbol: str, model: str = "garch_fhs", horizon: int = 63,
+                    levels: str = "", drift: bool = False, paths: int = 4000) -> dict:
+    from energylab import stochastic as st
+
+    sym = symbol.upper()
+    if sym not in PRODUCTS:
+        raise HTTPException(404, f"unknown product {symbol}")
+    horizon = int(min(max(horizon, 5), 504))
+    paths = int(min(max(paths, 500), 20000))
+    try:
+        lv = [float(x) for x in levels.split(",") if x.strip()]
+    except ValueError as exc:
+        raise HTTPException(422, "levels must be comma-separated numbers") from exc
+    a = _fits(sym)
+    s0 = float(_front(sym)["close"].dropna().iloc[-1])
+    try:
+        out = st.simulate(model, s0, horizon, a["fits"], a["returns"], n_paths=paths, levels=lv, drift=drift)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return _clean(out)
+
+
+# ---------------------------------------------------------------- sources of return
+
+
+def _carry_now(symbol: str) -> float | None:
+    codes, T, F = _curve_inputs(symbol)
+    pts = [(t, f) for t, f in zip(T, F, strict=True) if t > 20 / 365 and f > 0]
+    if len(pts) < 2:
+        return None
+    (t1, f1), (t2, f2) = pts[0], pts[1]
+    return math.log(f1 / f2) / (t2 - t1) if t2 > t1 else None
+
+
+def _edge() -> dict:
+    from energylab import edge
+
+    rows = []
+    for sym in DEFAULT_SYMBOLS:
+        try:
+            px = _front(sym)["close"].dropna()
+        except Exception:  # noqa: BLE001
+            continue
+        if len(px) < 500:
+            continue
+        for r in edge.outright_sources(px, sym, _carry_now(sym)):
+            rows.append({"instrument": sym, "name": PRODUCTS[sym].name, "kind": "Outright", **r})
+    sp = _spreads()
+    for name in sp.columns:
+        s = sp[name].dropna()
+        if len(s) < 260:
+            continue
+        if _is_calendar(name):
+            continue  # one contract pair: its history mixes time to expiry with market moves
+        m = _meta(name)
+        o = edge.spread_source(s)
+        for r in (o["mr"], o["trend"]):
+            rows.append({"instrument": name, "name": m["label"], "kind": m["group"], **r})
+    for r in rows:
+        r["score"] = edge.score(r)
+        eq = r.pop("equity")
+        eq = eq[eq.index >= eq.index[-1] - pd.DateOffset(years=5)] if len(eq) else eq
+        r["equity"] = [round(float(v), 4) for v in eq.values]
+    rows.sort(key=lambda r: -r["score"])
+    return _clean({"rows": rows, "target_vol": edge.TARGET_VOL})
+
+
+@app.get("/api/edge")
+def edge_view() -> dict:
+    return cache.get("edge", _edge)
 
 
 # ---------------------------------------------------------------- news

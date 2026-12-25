@@ -15,7 +15,7 @@ export interface ModelCard {
   refs: string[];
 }
 
-export const FAMILIES = ["Relative value", "Mean reversion", "Regimes & anomalies", "Volatility", "Curve & fundamentals", "Positioning & flow"];
+export const FAMILIES = ["Relative value", "Mean reversion", "Regimes & anomalies", "Volatility", "Stochastic models", "Sources of return", "Curve & fundamentals", "Positioning & flow"];
 
 export const MODELS: ModelCard[] = [
   {
@@ -83,9 +83,10 @@ export const MODELS: ModelCard[] = [
     refs: ["Liu, Ting & Zhou (2008), Isolation Forest, IEEE ICDM"],
   },
   {
-    id: "markov", family: "Regimes & anomalies", name: "Markov-switching regression", status: "next",
+    id: "markov", family: "Regimes & anomalies", name: "Markov-switching regression", status: "live",
     question: "What is the probability of switching regime, not just the current one?",
     desk: "Gives persistence of regimes (expected duration), which GMM ignores.",
+    reading: "Models screen: regime table and filtered probability of the stressed state.",
     data: "Daily changes (statsmodels MarkovRegression)",
     refs: ["Hamilton (1989), A new approach to the economic analysis of nonstationary time series, Econometrica"],
   },
@@ -105,11 +106,12 @@ export const MODELS: ModelCard[] = [
     refs: ["Corsi (2009), A simple approximate long-memory model of realized volatility, J. Financial Econometrics"],
   },
   {
-    id: "garch", family: "Volatility", name: "GARCH / EGARCH", status: "next",
-    question: "How does vol react to shocks, and is the reaction asymmetric (up moves in gas, down moves in crude)?",
-    desk: "Term structure of vol forecasts for option tenors; asymmetry informs skew.",
-    data: "Front-month closes (arch package)",
-    refs: ["Bollerslev (1986), J. Econometrics", "Nelson (1991), Econometrica"],
+    id: "garch", family: "Volatility", name: "GARCH(1,1), variance targeting", status: "live",
+    question: "How does vol react to shocks and how fast does it return to normal? Next: asymmetry (EGARCH / GJR).",
+    desk: "Term structure of vol forecasts for option tenors from today's conditional variance; asymmetry would inform skew.",
+    reading: "Models screen: vol term structure, conditional vs realised vol, out-of-sample forecast race (QLIKE).",
+    data: "Front-month closes (own MLE, scipy)",
+    refs: ["Bollerslev (1986), J. Econometrics", "Engle & Mezrich (1996), Risk", "Nelson (1991), Econometrica", "Patton (2011), J. Econometrics (QLIKE)"],
   },
   {
     id: "ivrv", family: "Volatility", name: "Implied vs realized (variance premium)", status: "next",
@@ -117,6 +119,78 @@ export const MODELS: ModelCard[] = [
     desk: "Core of option selling and buying decisions. Needs real implied vols: CVOL/OVX or a paid options feed.",
     data: "OVX (CBOE, free daily) for crude; paid for others",
     refs: ["Carr & Wu (2009), Variance risk premiums, Rev. Financial Studies"],
+  },
+  {
+    id: "calendar", family: "Relative value", name: "Contract-based calendar & same-tenor spreads", status: "live",
+    question: "Where do the time spreads that desks actually trade sit: WTI Dec/Dec, NG Mar/Apr and Oct/Jan, RBOB grade switch, TTF winter/spring?",
+    desk: "Built from named contracts, not continuous series, so there is no roll noise. Same-tenor Brent-WTI shows how much of the continuous spread's move was a roll artifact.",
+    reading: "Monitor: Calendar and Regional groups.",
+    data: "Per-contract daily closes (Yahoo, live contracts, about four years each)",
+    refs: ["Working (1949), AER", "Brennan (1958), AER: supply of storage"],
+  },
+  {
+    id: "gbm_t", family: "Stochastic models", name: "GBM, Student-t and AIC ranking", status: "live",
+    question: "Which return distribution do the data support, and how badly does the Black-76 assumption fit?",
+    desk: "Quantifies how much a single flat vol misses: the ΔAIC between normal and fat-tailed or clustered models.",
+    reading: "Models screen: ranking table.",
+    data: "Front-month closes, roll days removed",
+    refs: ["Black (1976), J. Financial Economics", "Akaike (1974); Burnham & Anderson (2002)"],
+  },
+  {
+    id: "schwartz1", family: "Stochastic models", name: "Mean-reverting price (Schwartz model 1)", status: "live",
+    question: "Does the price pull back to a level, how fast, and what long-run price does the futures curve imply?",
+    desk: "Two readings: the historical AR(1) on log prices, and the same model fitted to today's curve (with a seasonal term for gas and products).",
+    reading: "Models screen: mean-reverting card and curve model panel.",
+    data: "Front-month closes and the live futures curve",
+    refs: ["Schwartz (1997), The stochastic behavior of commodity prices, J. Finance", "Sørensen (2002), Modeling seasonality in agricultural commodity futures, J. Futures Markets"],
+  },
+  {
+    id: "merton", family: "Stochastic models", name: "Merton jump-diffusion", status: "live",
+    question: "How often does the price jump, how big are the jumps, and what share of risk do they carry?",
+    desk: "Jump share tells you how much short-dated wing premium a diffusion smile leaves out (weather and outage risk in gas, OPEC days in crude).",
+    reading: "Models screen: jump-diffusion card; Monte Carlo jump model.",
+    data: "Front-month closes, roll days removed",
+    refs: ["Merton (1976), J. Financial Economics", "Clewlow & Strickland (2000), Energy Derivatives"],
+  },
+  {
+    id: "mc", family: "Stochastic models", name: "Monte Carlo & filtered historical simulation", status: "live",
+    question: "What is the distribution of the price at a horizon, and the probability of ending beyond or touching a level, under each model?",
+    desk: "Model risk in one table: five dynamics, same horizon and levels. FHS keeps the empirical shock shape with today's GARCH vol.",
+    reading: "Models screen: Monte Carlo and model-risk table.",
+    data: "Fitted models",
+    refs: ["Barone-Adesi, Giannopoulos & Vosper (1999), J. Futures Markets", "Glasserman (2003), Monte Carlo Methods in Financial Engineering"],
+  },
+  {
+    id: "tsmom", family: "Sources of return", name: "Time-series momentum (trend)", status: "live",
+    question: "Is the past year's (or quarter's) move positive, and has following it paid on this product?",
+    desk: "The most robust documented premium in futures; strongest in large, persistent macro moves.",
+    reading: "Edge screen: Trend 12-1m and 3m.",
+    data: "Front-month closes, roll days removed",
+    refs: ["Moskowitz, Ooi & Pedersen (2012), J. Financial Economics", "Hurst, Ooi & Pedersen (2017), J. Portfolio Management"],
+  },
+  {
+    id: "carry", family: "Sources of return", name: "Carry / roll yield", status: "live",
+    question: "What does the curve pay to hold the front contract, and has being long backwardation paid?",
+    desk: "Carry is the curve's forecast of returns under unchanged spot; in commodities it is tied to inventories.",
+    reading: "Edge screen: Carry, today's value from the live curve.",
+    data: "Live curve; roll gaps of the continuous series for history",
+    refs: ["Koijen, Moskowitz, Pedersen & Vrugt (2018), J. Financial Economics", "Szymanowska, de Roon, Nijman & van den Goorbergh (2014), J. Finance"],
+  },
+  {
+    id: "seasret", family: "Sources of return", name: "Return seasonality", status: "live",
+    question: "Which calendar months have risen or fallen on average, out of sample?",
+    desk: "Heating and driving seasons make gas and products seasonal; the rule uses only previous years.",
+    reading: "Edge screen: Seasonality with the month heatmap.",
+    data: "Front-month closes",
+    refs: ["Keloharju, Linnainmaa & Nyberg (2016), J. Finance", "Sørensen (2002)"],
+  },
+  {
+    id: "mrrule", family: "Sources of return", name: "Spread mean-reversion rule", status: "live",
+    question: "Has fading spread dislocations (short rich, long cheap) paid on this spread?",
+    desk: "Turns the Monitor's z-scores into a track record per spread, so stretched readings on spreads that never reverted are discounted.",
+    reading: "Edge screen: Mean reversion and spread trend.",
+    data: "Spread history",
+    refs: ["Gatev, Goetzmann & Rouwenhorst (2006), Rev. Financial Studies", "Avellaneda & Lee (2010), Quantitative Finance"],
   },
   {
     id: "storage", family: "Curve & fundamentals", name: "Theory of storage: inventories vs curve", status: "next",

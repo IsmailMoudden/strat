@@ -116,3 +116,20 @@ def test_monitor_vol_and_curve(client):
 def test_ai_status(client):
     s = client.get("/api/ai/status").json()
     assert set(s) == {"available", "model"}
+
+
+def test_models_and_simulation(client):
+    m = client.get("/api/models/CL").json()
+    assert m["ranking"][0]["d_aic"] == 0 and {r["key"] for r in m["ranking"]} >= {"gbm", "t", "merton", "garch"}
+    assert m["garch"]["term"]["days"][-1] == 252 and m["curve"] is None  # two contracts: too few to fit
+    s = client.get("/api/models/CL/simulate?model=merton&horizon=21&levels=90,70&paths=1000").json()
+    assert len(s["days"]) == 22 and len(s["levels"]) == 2
+    assert client.get("/api/models/CL/simulate?model=nope").status_code == 422
+    assert client.get("/api/models/XX").status_code == 404
+
+
+def test_edge(client):
+    rows = client.get("/api/edge").json()["rows"]
+    sources = {r["source"] for r in rows}
+    assert {"tsmom_12_1", "carry", "seasonal", "mean_reversion"} <= sources
+    assert rows == sorted(rows, key=lambda r: -r["score"])

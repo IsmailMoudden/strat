@@ -39,10 +39,12 @@ def test_compute_skips_missing_inputs_and_limits_fill():
     bz = pd.Series(75.0, index=idx)
     bz.iloc[2:9] = np.nan
     out = m.compute(pd.DataFrame({"CL": cl, "BZ": bz, "TTF": 30.0, "NG": 3.0}))
-    assert list(out.columns) == ["brent_wti"]  # no fx -> no ttf_hh
+    assert "ttf_hh" not in out and "ttf_brent" not in out  # no fx -> no EUR legs
+    assert set(out.columns) == {"brent_wti", "ng_wti"}
     # idx[1] is a Friday: carried to Monday (3 calendar days) but not to Tuesday
     assert idx[2] - idx[1] == pd.Timedelta(days=3)
-    assert idx[2] in out.index and idx[3] not in out.index and idx[9] in out.index
+    bw = out["brent_wti"].dropna()
+    assert idx[2] in bw.index and idx[3] not in bw.index and idx[9] in bw.index
     assert m.compute(pd.DataFrame({"HO": cl})).empty
 
 
