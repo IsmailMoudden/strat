@@ -25,35 +25,44 @@ from sklearn.mixture import GaussianMixture
 from energylab.monitor import stats
 
 
-def ou_fit(s: pd.Series, window: int = 252, horizon: int = 20) -> dict:
+def ou_fit(s: pd.Series, window: int = 252, horizon: int = 20, skip=None) -> dict:
     """Fit ``x_t = a + phi x_{t-1} + e`` on the last ``window`` observations. Returns the long-run mean
     ``mu``, ``phi``, the stationary std ``sigma_eq``, ``half_life`` (observations), the ``s_score``
     ``(x - mu) / sigma_eq`` and the model-implied value and change after ``horizon`` observations. Values
-    are NaN when the series is not mean-reverting over the window (``phi`` outside (0, 1))."""
-    x = s.dropna().tail(window).to_numpy(dtype=float)
+    are NaN when the series is not mean-reverting over the window (``phi`` outside (0, 1), a half-life longer than half the window, or a long-run mean outside the observed range). Pairs ending on
+    a ``skip`` date (roll days) are left out of the regression."""
+    tail = s.dropna().tail(window)
+    x = tail.to_numpy(dtype=float)
     nan = {"mu": np.nan, "phi": np.nan, "sigma_eq": np.nan, "half_life": np.nan, "s_score": np.nan,
            "horizon": horizon, "expected": np.nan, "expected_change": np.nan, "n": len(x)}
     if len(x) < 60 or np.ptp(x) == 0:
         return nan
-    lag, cur = x[:-1], x[1:]
+    lag, cur = stats.ar1_pairs(tail, skip)
+    if len(cur) < 30 or np.ptp(lag) == 0:
+        return nan
     phi, a = np.polyfit(lag, cur, 1)
     if not 0 < phi < 1:
         return {**nan, "phi": float(phi)}
     resid = cur - (a + phi * lag)
     mu = a / (1 - phi)
+    hl = -np.log(2) / np.log(phi)
+    if hl > len(x) / 2 or not (x.min() <= mu <= x.max()):
+        # too slow to be estimated on this window, or a long-run mean outside the observed range: a
+        # near-unit-root fit whose mean and s-score would be extrapolation, not information
+        return {**nan, "phi": float(phi), "half_life": float(hl)}
     sigma_eq = resid.std(ddof=2) / np.sqrt(1 - phi**2)
     last = x[-1]
     expected = mu + (last - mu) * phi**horizon
     return {"mu": float(mu), "phi": float(phi), "sigma_eq": float(sigma_eq),
-            "half_life": float(-np.log(2) / np.log(phi)), "s_score": float((last - mu) / sigma_eq),
+            "half_life": float(hl), "s_score": float((last - mu) / sigma_eq),
             "horizon": horizon, "expected": float(expected), "expected_change": float(expected - last),
             "n": len(x)}
 
 
-def ou_path(s: pd.Series, steps: int = 60, window: int = 252) -> dict | None:
+def ou_path(s: pd.Series, steps: int = 60, window: int = 252, skip=None) -> dict | None:
     """Model-implied mean path and +/- 1 sigma band over the next ``steps`` observations from an OU fit,
     or None when the series is not mean-reverting over the window."""
-    fit = ou_fit(s, window)
+    fit = ou_fit(s, window, skip=skip)
     if not np.isfinite(fit["mu"]):
         return None
     phi, mu, last = fit["phi"], fit["mu"], float(s.dropna().iloc[-1])
@@ -208,27 +217,46 @@ def classify(z: float | None, z_seas: float | None, adf_p: float | None, hl: flo
     return {"level": level, "side": side, "behaviour": behaviour, "priority": float(m)}
 
 
-def scorecard(s: pd.Series, z_window: int = 252, seasonal: bool = True) -> dict:
+def scorecard(s: pd.Series, z_window: int = 252, seasonal: bool = True, skip=None, level: pd.Series | None = None) -> dict:
     """All readouts for one spread or price series, computed on its daily history. For a single pair of
     contracts (a calendar spread) pass a short ``z_window`` and ``seasonal=False``: over a long window
-    its value mostly reflects the time left to expiry, and it has no multi-year seasonal history."""
+    its value mostly reflects the time left to expiry, and it has no multi-year seasonal history.
+
+    ``skip`` are the roll days of a continuous futures series. Level readouts (z-scores, percentile, range)
+    use the quoted levels; everything built on daily changes (OU and half-life regressions, variance ratio,
+    Hurst, ADF, realized vol, regime, anomaly) leaves the roll-day changes out, since they are switches of
+    contract rather than market moves.
+
+    ``level`` is the series to use for level readouts when ``s`` is not always the quoted spread (a spread
+    of continuous series whose legs sometimes deliver in different months): the comparable dates only,
+    with ``z_window`` scaled to about one year of them."""
     s = s.dropna()
+    lv = level.dropna() if level is not None else s
     recent = s.tail(252)
-    ou = ou_fit(s)
-    vr = variance_ratio(s)
-    adf = stats.adf(recent)
-    z = stats.rolling_z(s, z_window, min_periods=min(60, z_window)).iloc[-1]
-    zs = stats.seasonal_z(s).iloc[-1] if seasonal else np.nan
-    hl = stats.half_life(recent)
-    chg = s.diff()
-    rv = stats.realized_vol(s, 20, kind="diff")
+    lrecent = lv[lv.index >= lv.index[-1] - pd.DateOffset(years=1)] if len(lv) else lv
+    moves = stats.spliced(s, skip)
+    if level is not None:
+        lskip = stats.level_gaps(lv, s.index).union(skip if skip is not None else pd.DatetimeIndex([]))
+        ou = ou_fit(lv, window=z_window, skip=lskip)
+    else:
+        lskip = skip
+        ou = ou_fit(s, skip=skip)
+    vr = variance_ratio(moves)
+    adf = stats.adf(moves.tail(252))
+    z = stats.rolling_z(lv, z_window, min_periods=min(60, z_window)).iloc[-1] if len(lv) else np.nan
+    zs = stats.seasonal_z(lv).iloc[-1] if seasonal and len(lv) else np.nan
+    hl = stats.half_life(lv.tail(z_window), lskip) if level is not None else stats.half_life(recent, skip)
+    chg = stats.clean_changes(s, skip)
+    rv = stats.realized_vol(s, 20, kind="diff", skip=skip)
     rv_pct = stats.percentile_rank(rv.dropna(), 252).iloc[-1] if rv.notna().sum() > 30 else np.nan
-    lo, hi = recent.min(), recent.max()
+    lo, hi = lrecent.min(), lrecent.max()
     out = {
-        "z_1y": z, "z_window": z_window, "z_seasonal": zs, "pct_1y": stats.percentile_rank(s, 252).iloc[-1],
-        "low_1y": lo, "high_1y": hi, "mean_1y": recent.mean(),
-        "half_life": hl, "adf_p": adf["pvalue"], "vr": vr["vr"], "vr_p": vr["pvalue"], "hurst": hurst(s),
+        "z_1y": z, "z_window": z_window, "z_seasonal": zs,
+        "pct_1y": stats.percentile_rank(lv, z_window).iloc[-1] if len(lv) else np.nan,
+        "low_1y": lo, "high_1y": hi, "mean_1y": lrecent.mean(),
+        "half_life": hl, "adf_p": adf["pvalue"], "vr": vr["vr"], "vr_p": vr["pvalue"], "hurst": hurst(moves),
         "ou": ou, "rv_20": rv.iloc[-1], "rv_pct": rv_pct,
+        "roll_days_1y": int(np.isin(recent.index, skip).sum()) if skip is not None else 0,
         "regime": current_regime(chg), "anomaly": current_anomaly(chg),
     }
     out["state"] = classify(_f(z), _f(zs), _f(adf["pvalue"]), _f(hl), _f(vr["vr"]))

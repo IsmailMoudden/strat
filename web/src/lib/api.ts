@@ -142,6 +142,10 @@ export interface SpreadRow {
   rv_20: number | null;
   spark: [string, number][];
   model: SpreadModel | null;
+  last_continuous?: number;
+  level_note?: string | null;
+  comparable_share?: number;
+  roll_today?: boolean;
 }
 
 export interface OuFit { mu: number | null; phi: number | null; sigma_eq: number | null; half_life: number | null; s_score: number | null; horizon: number; expected: number | null; expected_change: number | null; n: number }
@@ -173,6 +177,10 @@ export interface MonitorDetail {
   legs?: CalLeg[] | null;
   z_window: number;
   series: [string, number][];
+  series_continuous?: [string, number][];
+  level_note?: string | null;
+  comparable_share?: number;
+  roll_days?: string[];
   mean: [string, number][];
   upper: [string, number][];
   lower: [string, number][];

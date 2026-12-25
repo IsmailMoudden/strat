@@ -66,6 +66,48 @@ def roll_days(index: pd.DatetimeIndex, symbols) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(sorted(out))
 
 
+def front_month(index: pd.DatetimeIndex, symbol: str) -> pd.Series:
+    """Delivery month (year * 12 + month - 1) of the front contract of ``symbol`` on each date: the first
+    contract whose last trading day is on or after the date (a continuous series rolls the day after)."""
+    idx = pd.DatetimeIndex(index)
+    exp = []
+    for y in range(idx[0].year - 1, idx[-1].year + 3):
+        for m in range(1, 13):
+            exp.append((pd.Timestamp(future_expiry(symbol, y, m)), y * 12 + m - 1))
+    exp.sort()
+    days = np.array([e[0].value for e in exp])
+    months = np.array([e[1] for e in exp])
+    pos = np.searchsorted(days, idx.values.astype("datetime64[ns]").astype(np.int64), side="left")
+    return pd.Series(months[np.clip(pos, 0, len(months) - 1)], index=idx)
+
+
+def leg_fronts(index: pd.DatetimeIndex, symbols) -> pd.DataFrame:
+    """Front delivery month of each leg (columns) on each date; legs without an expiry calendar are left out."""
+    idx = pd.DatetimeIndex(index)
+    cols = {}
+    for sym in symbols:
+        try:
+            cols[sym] = front_month(idx, sym)
+        except Exception:  # noqa: BLE001 - no expiry calendar for this product
+            continue
+    return pd.DataFrame(cols, index=idx)
+
+
+def comparable_days(index: pd.DatetimeIndex, symbols) -> tuple[pd.Series, dict[str, int]]:
+    """Dates when a spread of continuous front series compares its legs at their usual delivery-month
+    offset, and that offset (months after the first leg). Front contracts roll on different days, so for
+    part of each month the legs drift to another offset (late in the month WTI has rolled to the next
+    month while RBOB and ULSD have not); on those days the level is not comparable with the rest."""
+    f = leg_fronts(index, symbols)
+    if f.shape[1] < 2:
+        return pd.Series(True, index=pd.DatetimeIndex(index)), {c: 0 for c in f.columns}
+    off = f.sub(f.iloc[:, 0], axis=0)
+    key = off.astype(str).agg(",".join, axis=1)
+    mode = key.mode().iloc[0]
+    offsets = dict(zip(f.columns, (int(v) for v in mode.split(",")), strict=True))
+    return key.eq(mode), offsets
+
+
 def roll_adjust(s: pd.Series, symbols) -> pd.Series:
     """Back-adjusted spread: the change on roll days of any leg is set to zero and the level rebuilt so that
     the last value is today's actual spread. Signals and P&L computed on it see no roll jumps."""

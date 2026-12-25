@@ -403,16 +403,122 @@ def _legs(name: str) -> tuple[pd.Series, pd.Series] | None:
     return y.dropna(), x.dropna()
 
 
+def _skips() -> dict[str, pd.DatetimeIndex]:
+    """Roll days of every continuous spread: the first trading day after an expiry of any of its legs, when
+    the front-month series switch contract. Calendar spreads are built from named contracts: no rolls."""
+    from energylab.edge import roll_days
+    from energylab.monitor import SPREADS
+
+    def build() -> dict:
+        sp = _spreads()
+        return {name: roll_days(sp[name].dropna().index, list(SPREADS[name].legs))
+                for name in sp.columns if name in SPREADS and sp[name].notna().any()}
+
+    return cache.get("skips", build)
+
+
+def _comparable_now(name: str, asof: pd.Timestamp, offsets: dict[str, int]) -> tuple[float, str] | None:
+    """Today's value of a continuous spread recomputed from the live curve with every leg at the spread's
+    usual delivery-month offset (the earliest such months still trading), with a label of the months."""
+    from energylab.contracts import contract_code
+    from energylab.edge import leg_fronts
+    from energylab.monitor import SPREADS
+    from energylab.monitor.spreads import _is_eur
+
+    d = SPREADS[name]
+    fronts = leg_fronts(pd.DatetimeIndex([asof]), list(d.legs)).iloc[0]
+    if set(fronts.index) != set(d.legs) or set(offsets) != set(d.legs):
+        return None
+    base = max(int(fronts[sym]) - offsets[sym] for sym in d.legs)
+    snap = _snapshot()
+    fx, total, labels = None, 0.0, []
+    for sym, coef in d.legs.items():
+        y, m = divmod(base + offsets[sym], 12)
+        code = contract_code(sym, y, m + 1)
+        f = snap.forwards.get(code)
+        if f is None:
+            return None
+        labels.append(code)
+        if _is_eur(sym):
+            if fx is None:
+                _, fxs = _prices()
+                if fxs is None or fxs.dropna().empty:
+                    return None
+                fx = float(fxs.dropna().iloc[-1])
+            f = f * fx
+        total += coef * f
+    return total, "/".join(labels)
+
+
+def _levels() -> dict[str, dict]:
+    """For each continuous spread: the comparable level series (dates when the legs' front contracts sit at
+    their usual delivery-month offset, plus today's value at that offset from the curve when they do not
+    today), the share of comparable dates and a note for the card."""
+    from energylab.edge import comparable_days
+    from energylab.monitor import SPREADS
+
+    def build() -> dict:
+        sp = _spreads()
+        out = {}
+        for name in sp.columns:
+            if name not in SPREADS:
+                continue
+            s = sp[name].dropna()
+            if s.empty:
+                continue
+            ok, offsets = comparable_days(s.index, list(SPREADS[name].legs))
+            lv = s[ok.to_numpy()]
+            note, today = None, None
+            if not bool(ok.iloc[-1]):
+                now = _comparable_now(name, s.index[-1], offsets)
+                if now is not None:
+                    today = {"value": now[0], "contracts": now[1]}
+                    lv = pd.concat([lv, pd.Series([now[0]], index=[s.index[-1]])])
+                    note = (f"the front contracts are not at their usual month offset today; the level and z-scores use "
+                            f"{now[1]} ({now[0]:.2f}) against past dates at the usual offset")
+                else:
+                    note = "the front contracts are not at their usual month offset today and the curve is unavailable"
+            three = s.index[-1] - pd.DateOffset(years=3)
+            share = len(lv[lv.index >= three]) / max(len(s[s.index >= three]), 1)
+            out[name] = {"level": lv, "share": share, "note": note, "today": today,
+                         "comparable_today": bool(ok.iloc[-1]), "offsets": offsets}
+        return out
+
+    return cache.get("levels", build)
+
+
+def _level_skip(lv: pd.Series, s: pd.Series, skip) -> pd.DatetimeIndex:
+    """Dates of the comparable-level series whose previous observation is not the previous trading day
+    (a gap where the fronts differed), plus roll days: AR(1) pairs ending on them are not one-day moves."""
+    from energylab.monitor import stats
+
+    return stats.level_gaps(lv, s.index).union(skip if skip is not None else pd.DatetimeIndex([]))
+
+
+def _z_window(name: str) -> int:
+    """About one year of comparable observations."""
+    if _is_calendar(name):
+        return CAL_Z_WINDOW
+    lv = _levels().get(name)
+    return max(int(round(252 * lv["share"])), 60) if lv else 252
+
+
 def _scorecards() -> dict:
     from energylab.monitor import models
 
     sp = _spreads()
+    skips = _skips()
+    levels = _levels()
     out = {}
     for name in sp.columns:
         if sp[name].notna().sum() < 260:
             continue
-        kw = {"z_window": CAL_Z_WINDOW, "seasonal": False} if _is_calendar(name) else {}
-        out[name] = _clean(models.scorecard(sp[name], **kw))
+        if _is_calendar(name):
+            kw = {"z_window": CAL_Z_WINDOW, "seasonal": False}
+        else:
+            lv = levels.get(name)
+            kw = {"z_window": _z_window(name), "level": lv["level"] if lv else None}
+        out[name] = _clean(models.scorecard(sp[name], skip=skips.get(name), **kw))
     return out
 
 
@@ -427,37 +533,58 @@ def _is_calendar(name: str) -> bool:
 
 @app.get("/api/monitor")
 def monitor() -> dict:
-    from energylab.monitor import scan, stats
+    from energylab.monitor import stats
 
     sp = _spreads()
     cards = cache.get("scorecards", _scorecards)
+    skips = _skips()
+    levels = _levels()
     rows = []
     for name in sp.columns:
         s = sp[name].dropna()
         if len(s) < 30:
             continue
+        skip = skips.get(name)
         m = _meta(name)
-        recent = s.tail(252)
         cal = _is_calendar(name)
-        zw = CAL_Z_WINDOW if cal else 252
+        zw = _z_window(name)
+        lvinfo = levels.get(name)
+        lv = lvinfo["level"] if lvinfo else s
         rows.append({
             "name": name, "label": m["label"], "unit": m["unit"], "description": m["description"],
             "group": m["group"], "legs": m.get("legs"), "start": s.index[0].strftime("%Y-%m-%d"),
-            "last": float(s.iloc[-1]), "date": s.index[-1].strftime("%Y-%m-%d"),
+            "last": float(lv.iloc[-1]), "date": s.index[-1].strftime("%Y-%m-%d"),
+            "last_continuous": float(s.iloc[-1]), "level_note": lvinfo["note"] if lvinfo else None,
+            "comparable_share": lvinfo["share"] if lvinfo else 1.0,
             "chg_1d": _num(s.iloc[-1] - s.iloc[-2]), "chg_5d": _num(s.iloc[-1] - s.iloc[-6]) if len(s) > 6 else None,
-            "z_1y": _num(stats.rolling_z(s, zw, min_periods=min(60, zw)).iloc[-1]), "z_window": zw,
-            "z_seasonal": None if cal else _num(stats.seasonal_z(s).iloc[-1]),
-            "pct_1y": _num(stats.percentile_rank(s, 252).iloc[-1]),
-            "half_life": _num(stats.half_life(recent)),
-            "rv_20": _num(stats.realized_vol(s, 20, kind="diff").iloc[-1]),
+            "z_1y": _num(stats.rolling_z(lv, zw, min_periods=min(60, zw)).iloc[-1]), "z_window": zw,
+            "z_seasonal": None if cal else _num(stats.seasonal_z(lv).iloc[-1]),
+            "pct_1y": _num(stats.percentile_rank(lv, zw).iloc[-1]),
+            "half_life": _num(stats.half_life(lv.tail(zw), _level_skip(lv, s, skip))),
+            "rv_20": _num(stats.realized_vol(s, 20, kind="diff", skip=skip).iloc[-1]),
+            "roll_today": bool(skip is not None and s.index[-1] in skip),
             "spark": _series(s.tail(120), 4),
             "model": cards.get(name),
         })
     rows.sort(key=lambda r: -((r["model"] or {}).get("state", {}).get("priority") or 0))
     flags = [{"name": f.name, "severity": f.severity, "metric": f.metric, "value": _num(f.value),
               "message": f.message.replace(f.name, _meta(f.name)["label"], 1) if f.message.startswith(f.name) else f.message,
-              "date": f.date.isoformat()} for f in scan(sp)]
+              "date": f.date.isoformat()} for f in _flags(sp, skips, levels)]
     return {"spreads": rows, "flags": flags}
+
+
+def _flags(sp: pd.DataFrame, skips: dict, levels: dict) -> list:
+    """Flags on continuous spreads (roll days skipped, comparable levels) and on calendar spreads (3-month
+    z-score, no seasonal check: one contract pair has no multi-year seasonal history)."""
+    from energylab.monitor import scan
+
+    cal = [c for c in sp.columns if _is_calendar(c)]
+    cont = [c for c in sp.columns if c not in cal]
+    out = scan(sp[cont], skip=skips, levels={k: v["level"] for k, v in levels.items()})
+    if cal:
+        out += scan(sp[cal], config={"z_window": CAL_Z_WINDOW, "pct_window": CAL_Z_WINDOW, "seasonal_z": float("inf")})
+    order = {"alert": 0, "warn": 1, "info": 2}
+    return sorted(out, key=lambda f: (order[f.severity], f.name, f.metric))
 
 
 def _vol_watch() -> list[dict]:
@@ -527,13 +654,15 @@ def monitor_detail(name: str, years: int = 5) -> dict:
         raise HTTPException(404, f"unknown spread {name}")
     s = sp[name].dropna()
     start = s.index[-1] - pd.DateOffset(years=years)
-    win = CAL_Z_WINDOW if _is_calendar(name) else 252
-    mean, std = s.rolling(win, min_periods=min(60, win)).mean(), s.rolling(win, min_periods=min(60, win)).std()
+    win = _z_window(name)
+    lvinfo = _levels().get(name)
+    lv = lvinfo["level"] if lvinfo else s
+    mean, std = lv.rolling(win, min_periods=min(60, win)).mean(), lv.rolling(win, min_periods=min(60, win)).std()
     cut = lambda x: x[x.index >= start]  # noqa: E731
-    recent = s.tail(252)
     meta = _meta(name)
     cal = _is_calendar(name)
-    zw = CAL_Z_WINDOW if cal else 252
+    zw = win
+    skip = _skips().get(name)
     kal = None
     legs = _legs(name)
     if legs is not None:
@@ -545,13 +674,16 @@ def monitor_detail(name: str, years: int = 5) -> dict:
     return {
         "name": name, "label": meta["label"], "unit": meta["unit"], "description": meta["description"],
         "group": meta["group"], "legs": meta.get("legs"),
-        "series": _series(cut(s), 4),
+        "series": _series(cut(lv), 4), "series_continuous": _series(cut(s), 4),
+        "level_note": lvinfo["note"] if lvinfo else None, "comparable_share": lvinfo["share"] if lvinfo else 1.0,
         "mean": _series(cut(mean), 4), "upper": _series(cut(mean + 2 * std), 4), "lower": _series(cut(mean - 2 * std), 4),
-        "z": _series(cut(stats.rolling_z(s, zw, min_periods=min(60, zw))), 3), "z_window": zw,
-        "z_seasonal": [] if cal else _series(cut(stats.seasonal_z(s)), 3),
-        "adf": _clean(stats.adf(recent)), "half_life": _num(stats.half_life(recent)),
-        "seasonal": _clean(models.seasonal_range(s)),
-        "ou_path": _clean(models.ou_path(s)), "kalman": kal,
+        "z": _series(cut(stats.rolling_z(lv, zw, min_periods=min(60, zw))), 3), "z_window": zw,
+        "z_seasonal": [] if cal else _series(cut(stats.seasonal_z(lv)), 3),
+        "adf": _clean(stats.adf(stats.spliced(s, skip).tail(252))),
+        "half_life": _num(stats.half_life(lv.tail(win), _level_skip(lv, s, skip))),
+        "seasonal": _clean(models.seasonal_range(lv)),
+        "ou_path": _clean(models.ou_path(lv, window=win, skip=_level_skip(lv, s, skip))), "kalman": kal,
+        "roll_days": [d.strftime("%Y-%m-%d") for d in (skip if skip is not None else []) if d >= start],
         "model": cache.get("scorecards", _scorecards).get(name),
     }
 
@@ -562,8 +694,10 @@ def monitor_ml(name: str, years: int = 5) -> dict:
 
     sp = _spreads()
     if name in sp:
+        from energylab.monitor import stats
+
         s = sp[name].dropna()
-        rets = s.diff()
+        rets = stats.clean_changes(s, _skips().get(name))  # roll-day changes are contract switches
     elif name.upper() in PRODUCTS:
         s = _front(name.upper())["close"].dropna()
         rets = np.log(s.where(s > 0)).diff()

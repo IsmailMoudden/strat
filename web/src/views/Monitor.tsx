@@ -13,7 +13,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const doyLabel = (d: number) => { const dt = new Date(Date.UTC(2025, 0, d)); return `${dt.getUTCDate()} ${MONTHS[dt.getUTCMonth()]}`; };
 const hl = (v: number | null | undefined) => (v == null || !Number.isFinite(v) || v > 500 ? "—" : `${v.toFixed(0)}d`);
 const num = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
-const zLabel = (w: number | undefined) => (w && w < 252 ? "3m" : "1y");
+const zLabel = (w: number | undefined) => (w && w <= 100 ? "3m" : "1y");
 const GROUPS = ["Cracks", "Products", "Regional", "Inter-commodity", "Calendar"];
 
 // ---------------------------------------------------------------- small visual atoms
@@ -106,10 +106,12 @@ function WatchCard({ r, flags, sel, onSel }: { r: SpreadRow; flags: Flag[]; sel:
           <span className="state" style={{ color: LEVEL_COLOR[st.level], borderColor: LEVEL_COLOR[st.level] }}>{st.level}{st.level !== "normal" ? ` · ${st.side}` : ""}</span>
           <span className="state">{st.behaviour}</span>
           {num(m?.regime.state) && <span className="state"><i style={{ background: REGIME[m!.regime.state!] }} />{REGIME_NAME[m!.regime.state!]} vol</span>}
+          {r.roll_today && <span className="state" title="A leg's front contract rolled today: the day's change is a switch of contract and is left out of every change-based statistic">roll day</span>}
+          {r.level_note && <span className="state" style={{ color: "var(--accent)", borderColor: "var(--accent)" }} title={r.level_note}>same-offset level</span>}
         </div>
       )}
       <div style={{ display: "flex", alignItems: "flex-end", gap: 12, marginTop: 10 }}>
-        <span className="mono" style={{ fontSize: 24, fontWeight: 500, letterSpacing: "-0.02em" }}>{fixed(r.last, 2)}</span>
+        <span className="mono" style={{ fontSize: 24, fontWeight: 500, letterSpacing: "-0.02em" }} title={r.level_note ? `${r.level_note}\nContinuous front series: ${fixed(r.last_continuous, 2)}` : undefined}>{fixed(r.last, 2)}</span>
         <span className={`mono ${tone(r.chg_1d)}`} style={{ fontSize: 12, paddingBottom: 4 }}>{fixed(r.chg_1d, 2, true)}</span>
         <span className={`mono ${tone(r.chg_5d)}`} style={{ fontSize: 11, paddingBottom: 4, opacity: 0.8 }}>5d {fixed(r.chg_5d, 2, true)}</span>
         <span style={{ flex: 1 }} />
@@ -120,8 +122,8 @@ function WatchCard({ r, flags, sel, onSel }: { r: SpreadRow; flags: Flag[]; sel:
         <div style={{ marginTop: 6 }}><Gauge z={m.z_1y} zs={m.z_seasonal} s={m.ou.s_score} /></div>
         <div style={{ marginTop: 6 }}><RangeBar lo={m.low_1y} hi={m.high_1y} mean={m.mean_1y} last={r.last} pct={m.pct_1y} /></div>
         <div className="mgrid">
-          <Metric k="Half-life" v={hl(m.half_life)} hint="AR(1)/OU half-life over the last year" />
-          <Metric k="ADF p" v={fixed(m.adf_p, 3)} warn={num(m.adf_p) && m.adf_p > 0.1} hint="Augmented Dickey-Fuller p-value over 1y: below 0.10 suggests stationarity" />
+          <Metric k="Half-life" v={hl(m.half_life)} hint="AR(1)/OU half-life over the last year, roll days and non-comparable dates left out" />
+          <Metric k="ADF p" v={fixed(m.adf_p, 3)} warn={num(m.adf_p) && m.adf_p > 0.1} hint="Augmented Dickey-Fuller p-value over 1y on market moves only (roll-day changes removed): below 0.10 suggests stationarity" />
           <Metric k="VR(10)" v={num(m.vr) ? `${m.vr.toFixed(2)}${num(m.vr_p) && m.vr_p < 0.1 ? "*" : ""}` : "—"} hint="Lo-MacKinlay variance ratio over 2y: <1 reverting, >1 trending; * = significant at 10%" />
           <Metric k="Hurst" v={fixed(m.hurst, 2)} hint="~0.5 random walk, <0.5 mean-reverting, >0.5 trending (2y)" />
           <Metric k="Vol pctl" v={num(m.rv_pct) ? m.rv_pct.toFixed(0) : "—"} warn={num(m.rv_pct) && m.rv_pct > 90} hint="20d realized vol of daily changes, percentile over 1y" />
@@ -278,7 +280,11 @@ export function Monitor() {
       </div>
       <div className="note" style={{ padding: "4px 2px 16px" }}>
         All readouts are fitted on past data only and describe the current state against history. They are diagnostics for a desk, not trade signals.
-        Cracks, product, regional and inter-commodity spreads are built from continuous front-month series, so contract rolls can show up as jumps.
+        Cracks, product, regional and inter-commodity spreads are built from continuous front-month series, corrected in two ways so the numbers are not artefacts of the rolls.
+        Roll days (the day after any leg's expiry) are left out of everything built on daily changes: half-life, OU, ADF, variance ratio, Hurst, realized vol, regimes, anomalies and the daily-move flag.
+        And because the legs roll on different days, their front contracts are not always at the usual delivery-month offset (late in the month WTI has moved to the next month while RBOB has not):
+        z-scores, percentiles, the seasonal range and the OU level fit only use dates at the usual offset, with the window scaled to about a year of them, and when today is not at that offset the
+        level is recomputed from the live curve on matching contracts (marked "same-offset level"). An OU fit whose half-life exceeds half its window, or whose long-run mean is outside the observed range, is not shown.
         Calendar spreads use one named pair of live contracts (about four years of history each): their z-score uses three months, because over a longer window
         the value mostly reflects the time left to expiry.
       </div>
@@ -469,8 +475,9 @@ function Interpretation({ d }: { d: MonitorDetail }) {
   if (!m) return null;
   const lines: string[] = [];
   const z = m.z_1y, zs = m.z_seasonal;
-  if (num(z)) lines.push(`${d.label} is ${Math.abs(z).toFixed(1)}σ ${z > 0 ? "above" : "below"} its ${d.z_window < 252 ? "3-month" : "1-year"} mean${num(zs) ? ` and ${Math.abs(zs).toFixed(1)}σ ${zs > 0 ? "above" : "below"} its seasonal norm` : ""}.`);
-  if (m.state.behaviour === "mean-reverting" && num(m.ou.half_life)) {
+  if (d.level_note) lines.push(`Today ${d.level_note}.`);
+  if (num(z)) lines.push(`${d.label} is ${Math.abs(z).toFixed(1)}σ ${z > 0 ? "above" : "below"} its ${d.z_window <= 100 ? "3-month" : "1-year"} mean${num(zs) ? ` and ${Math.abs(zs).toFixed(1)}σ ${zs > 0 ? "above" : "below"} its seasonal norm` : ""}.`);
+  if (m.state.behaviour === "mean-reverting" && num(m.ou.half_life) && num(m.ou.mu)) {
     lines.push(`Over the past year it has mean-reverted with a half-life near ${m.ou.half_life.toFixed(0)} trading days; the OU fit implies ${fixed(m.ou.expected_change, 2, true)} over ${m.ou.horizon} days if that persists.`);
   } else {
     lines.push("The past year gives no reliable evidence of mean reversion (ADF and variance ratio), so a stretched reading can keep extending: look for a fundamental cause first.");
