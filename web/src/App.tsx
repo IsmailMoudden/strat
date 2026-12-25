@@ -136,6 +136,7 @@ export function App() {
 
       <footer className="footer">
         <span><kbd>/</kbd> ticket</span>
+        <span><kbd>p</kbd> presets</span>
         <span><kbd>1</kbd>–<kbd>6</kbd> analysis tabs</span>
         <span><kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>7</kbd> screens</span>
         <span><kbd>?</kbd> syntax</span>

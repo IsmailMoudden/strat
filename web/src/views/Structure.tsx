@@ -7,6 +7,7 @@ import { XYChart } from "../components/XYChart";
 import { withId, type Ctx, type Leg } from "../App";
 import { BacktestPanel } from "./Backtest";
 import { AnalystPanel } from "./Analyst";
+import { PresetChips, PresetPanel, usePresetState } from "./Presets";
 
 const TABS = ["Payoff", "Scenarios", "Greeks", "Smile", "Backtest", "Analyst"] as const;
 type Tab = (typeof TABS)[number];
@@ -22,12 +23,15 @@ export function Structure(ctx: Ctx) {
   const [busy, setBusy] = useState(false);
   const [days, setDays] = useState(0);
   const [help, setHelp] = useState(false);
+  const [presets, setPresets] = useState(false);
+  const pre = usePresetState();
   const cmdRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { localStorage.setItem("el.tab", tab); }, [tab]);
 
   const prod = market.products.find((p) => p.symbol === product)!;
   const crow = prod?.contracts.find((c) => c.contract === contract);
+  const F = crow?.forward ?? 0;
   const valid = useMemo(() => legs.filter((l) => validLeg(l, forwards)), [legs, forwards]);
   const key = JSON.stringify(valid.map(({ id: _id, ...l }) => l));
 
@@ -45,34 +49,13 @@ export function Structure(ctx: Ctx) {
   }, [key, days]);
 
   useKey((e) => {
-    if (e.key === "Escape") { (document.activeElement as HTMLElement)?.blur(); setHelp(false); return; }
+    if (e.key === "Escape") { (document.activeElement as HTMLElement)?.blur(); setHelp(false); setPresets(false); return; }
     if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === "/") { cmdRef.current?.focus(); e.preventDefault(); }
     else if (e.key === "?") setHelp((h) => !h);
+    else if (e.key === "p") { setPresets((v) => !v); setHelp(false); e.preventDefault(); }
     else if (/^[1-6]$/.test(e.key)) setTab(TABS[Number(e.key) - 1]);
   });
-
-  const F = crow?.forward ?? 0;
-  const template = (name: string) => {
-    if (!crow) return;
-    const step = strikeStep(F);
-    const K = roundTo(F, step), w1 = Math.max(roundTo(F * 0.05, step), step), w2 = Math.max(roundTo(F * 0.1, step), step);
-    const q = 10;
-    const L = (kind: Kind, n: number, strike?: number, c = contract): LegIn => ({ kind, contract: c, quantity: n * q, strike: strike ?? null });
-    const idx = prod.contracts.findIndex((c) => c.contract === contract);
-    const next = prod.contracts[idx + 1]?.contract;
-    const t: Record<string, LegIn[]> = {
-      Straddle: [L("call", 1, K), L("put", 1, K)],
-      Strangle: [L("put", 1, K - w2), L("call", 1, K + w2)],
-      "Call spd": [L("call", 1, K), L("call", -1, K + w2)],
-      "Put spd": [L("put", 1, K), L("put", -1, K - w2)],
-      "Risk rev": [L("put", -1, K - w2), L("call", 1, K + w2)],
-      Fly: [L("call", 1, K - w1), L("call", -2, K), L("call", 1, K + w1)],
-      Collar: [L("future", 1), L("put", 1, K - w2), L("call", -1, K + w2)],
-      Calendar: next ? [L("future", 1), L("future", -1, undefined, next)] : [],
-    };
-    if (t[name]?.length) setLegs(t[name].map(withId));
-  };
 
   return (
     <div className="view" style={{ gridTemplateColumns: "minmax(0,1fr) 300px", gridTemplateRows: "auto minmax(0,1fr)" }}>
@@ -80,13 +63,14 @@ export function Structure(ctx: Ctx) {
       <section className="panel" style={{ position: "relative", gridColumn: 1, gridRow: 1 }}>
         <CommandBar ctx={ctx} inputRef={cmdRef} onHelp={() => setHelp((h) => !h)} />
         {help && <SyntaxHelp onClose={() => setHelp(false)} />}
+        {presets && <PresetPanel ctx={ctx} st={pre} onClose={() => setPresets(false)} />}
         <div className="cmd" style={{ height: 36, gap: 10 }}>
-          <div className="seg">
+          <div className="seg" style={{ flex: "none" }}>
             {market.products.filter((p) => p.contracts.length > 1).map((p) => (
               <button key={p.symbol} className={p.symbol === product ? "on" : ""} onClick={() => setProduct(p.symbol)}>{p.symbol}</button>
             ))}
           </div>
-          <select className="field mono" value={contract} onChange={(e) => setContract(e.target.value)} style={{ width: 132 }}>
+          <select className="field mono" value={contract} onChange={(e) => setContract(e.target.value)} style={{ width: 132, flex: "none" }}>
             {prod?.contracts.map((c) => <option key={c.contract} value={c.contract}>{c.contract} · {contractLabel(c.contract)}</option>)}
           </select>
           {crow && (
@@ -97,9 +81,7 @@ export function Structure(ctx: Ctx) {
             </span>
           )}
           <span style={{ flex: 1 }} />
-          {["Straddle", "Strangle", "Call spd", "Put spd", "Risk rev", "Fly", "Collar", "Calendar"].map((n) => (
-            <button key={n} className="btn ghost" style={{ padding: "0 7px" }} onClick={() => template(n)} title={`Replace the ticket with a 10-lot ${n.toLowerCase()} on ${contract}`}>{n}</button>
-          ))}
+          <PresetChips ctx={ctx} st={pre} onOpen={() => setPresets(true)} />
           <button className="btn" onClick={() => setLegs([])} disabled={!legs.length}>Clear</button>
         </div>
         <Blotter ctx={ctx} analysis={analysis} />
@@ -133,7 +115,7 @@ export function Structure(ctx: Ctx) {
               <div>
                 <div style={{ color: "var(--text-2)", fontSize: 13, marginBottom: 6 }}>No legs on the ticket</div>
                 Press <kbd>/</kbd> and type a ticket, for example <span className="mono accent">b 10 {contract} atm c</span> or <span className="mono accent">cs {contract} {roundTo(F, strikeStep(F))} {roundTo(F * 1.1, strikeStep(F))} x10</span>,
-                <br />or pick a template above.
+                <br />or press <kbd>p</kbd> for the preset library (40 structures: vol, hedges, calendars, cracks).
               </div>
             </div>
           ) : aErr && !analysis ? <div className="err">{aErr}</div> : analysis && (
@@ -234,7 +216,7 @@ function SyntaxHelp({ onClose }: { onClose: () => void }) {
       <table className="grid"><tbody>
         {rows.map(([a, b]) => <tr key={a}><td className="mono accent">{a}</td><td className="muted">{b}</td></tr>)}
       </tbody></table>
-      <div className="note" style={{ padding: 10 }}>The contract can be omitted (active contract) or given as a month code (h27). <kbd>↑</kbd> recalls previous tickets. Templates replace the ticket; commands append to it.</div>
+      <div className="note" style={{ padding: 10 }}>The contract can be omitted (active contract) or given as a month code (h27). <kbd>↑</kbd> recalls previous tickets. Presets (<kbd>p</kbd>) replace the ticket, Shift appends; commands append to it.</div>
     </div>
   );
 }

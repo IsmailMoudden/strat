@@ -285,3 +285,18 @@ select.cell-in { text-align: left; cursor: pointer; appearance: none; }
 .grp { font: 9.5px var(--mono); color: var(--text-3); border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; margin-left: 4px; white-space: nowrap; }
 .grid.heat td.num { font-variant-numeric: tabular-nums; }
 .grid td.click { cursor: pointer; }
+
+/* ---------- presets ---------- */
+.presets { position: absolute; top: 40px; right: 8px; z-index: 25; width: min(860px, calc(100% - 16px)); max-height: min(620px, calc(100vh - 120px)); box-shadow: 0 12px 40px rgba(0,0,0,.55); }
+.presets-body { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); min-height: 0; flex: 1; }
+.presets-list { overflow: auto; border-right: 1px solid var(--line); padding: 4px 0; min-height: 0; }
+.presets-gh { font: 600 10px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); padding: 8px 10px 3px; }
+.preset { display: flex; align-items: center; gap: 9px; height: 28px; padding: 0 8px 0 10px; cursor: pointer; }
+.preset.on { background: var(--panel-3); box-shadow: inset 2px 0 0 var(--accent); }
+.preset.off { opacity: .45; cursor: default; }
+.preset .nm { flex: 1; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.preset .vw { font: 10px var(--mono); white-space: nowrap; }
+.preset .star { border: 0; background: none; color: var(--text-3); cursor: pointer; font-size: 12px; padding: 0 2px; opacity: .55; }
+.preset .star:hover, .preset .star.on { color: var(--accent); opacity: 1; }
+.presets-detail { padding: 12px; overflow: auto; display: flex; flex-direction: column; min-height: 0; }
+.glyph { flex: none; }
