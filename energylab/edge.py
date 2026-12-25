@@ -16,11 +16,16 @@ Sources (each with the paper that documents it):
   short a spread above its one-year mean, long below, sized by the z-score.
 
 For each source the screen reports today's signal and the historical performance of the rule on that
-instrument: annualised Sharpe ratio over the full history and the last three years, hit rate and number of
-years. Returns are daily, gross of costs and slippage, on Yahoo's continuous front-month series with
-roll-day returns removed; positions are taken at the close after the signal (no look-ahead) and scaled to
-constant volatility. A historical Sharpe ratio is a description of the past on one instrument, with wide
-error bands (about +/- 2 / sqrt(years)), not a forecast.
+instrument, net of costs: annualised Sharpe ratio over the full history, the last three years and each half
+of the sample, hit rate, turnover and the Sharpe lost to costs. Returns are daily on Yahoo's continuous
+front-month series. Roll days are removed from every leg: the jump of a continuous series when the front
+contract changes is not a return anyone earns, and on spreads it is large enough to fake an edge (the
+mean-reversion rule on cracks looked like a 0.7 Sharpe until roll days were taken out). Positions are taken
+at the close after the signal (no look-ahead) and scaled to constant volatility. Costs are one-way, as a
+fraction of price (half spread, fees and slippage on a liquid front month, ``COST``), charged on every change
+of position and on every roll. With dozens of rules tested at once, a few |t| > 2 are expected by chance,
+so the server also reports a Holm-adjusted p-value across all rows. A historical Sharpe ratio is a
+description of the past on one instrument, with wide error bands (about +/- 2 / sqrt(years)), not a forecast.
 """
 from __future__ import annotations
 
@@ -35,6 +40,41 @@ from energylab.stochastic import clean_returns
 DAYS = 252
 TARGET_VOL = 0.10
 
+# one-way trading cost as a fraction of price: half the bid-ask, exchange and broker fees and some slippage
+# for a few lots in the front month (CL trades a 1-cent market on ~$75, so ~1.3bp half spread + fees).
+COST = {"CL": 2e-4, "BZ": 2.5e-4, "HO": 3e-4, "RB": 3e-4, "NG": 5e-4, "TTF": 8e-4}
+DEFAULT_COST = 4e-4
+
+
+def roll_days(index: pd.DatetimeIndex, symbols) -> pd.DatetimeIndex:
+    """First trading day after each futures expiry of any of ``symbols``: the days a continuous front series
+    jumps from one contract to the next."""
+    idx = pd.DatetimeIndex(index)
+    if not len(idx):
+        return idx
+    out = set()
+    for sym in symbols:
+        for y in range(idx[0].year - 1, idx[-1].year + 2):
+            for m in range(1, 13):
+                try:
+                    e = pd.Timestamp(future_expiry(sym, y, m))
+                except Exception:  # noqa: BLE001 - unknown product: no roll calendar
+                    continue
+                pos = idx.searchsorted(e, side="right")
+                if 0 < pos < len(idx):
+                    out.add(idx[pos])
+    return pd.DatetimeIndex(sorted(out))
+
+
+def roll_adjust(s: pd.Series, symbols) -> pd.Series:
+    """Back-adjusted spread: the change on roll days of any leg is set to zero and the level rebuilt so that
+    the last value is today's actual spread. Signals and P&L computed on it see no roll jumps."""
+    s = s.dropna()
+    d = s.diff().fillna(0.0)
+    d[d.index.isin(roll_days(s.index, symbols))] = 0.0
+    adj = d.cumsum()
+    return adj - adj.iloc[-1] + s.iloc[-1] if len(adj) else adj
+
 
 def _sharpe(pnl: pd.Series) -> float | None:
     x = pnl.dropna()
@@ -43,16 +83,38 @@ def _sharpe(pnl: pd.Series) -> float | None:
     return float(x.mean() / x.std() * math.sqrt(DAYS))
 
 
-def _perf(pnl: pd.Series) -> dict:
-    x = pnl.dropna()
-    x = x[x != 0]
+def _perf(gross: pd.Series, cost: pd.Series | None = None, pos: pd.Series | None = None) -> dict:
+    """Performance of a daily P&L stream, net of ``cost`` (same index), with the gross Sharpe for reference."""
+    g = gross.replace([np.inf, -np.inf], np.nan)
+    c = (cost if cost is not None else pd.Series(0.0, index=g.index)).reindex(g.index).fillna(0.0)
+    live = g.notna() & (g != 0)
+    x = (g - c)[live]
     recent = x[x.index >= x.index[-1] - pd.DateOffset(years=3)] if len(x) else x
     years = len(x) / DAYS
     sr = _sharpe(x)
-    return {"sharpe": sr, "sharpe_3y": _sharpe(recent), "hit": float((x > 0).mean()) if len(x) else None,
+    half = len(x) // 2
+    turnover = None
+    if pos is not None:
+        p = pos.replace([np.inf, -np.inf], np.nan).reindex(x.index)
+        lev = p.abs().mean()
+        turnover = float(p.diff().abs().sum() / lev / years) if years > 0 and lev and lev > 0 else None
+    sg = _sharpe(g[live])
+    return {"sharpe": sr, "sharpe_gross": sg, "cost_drag": (sg - sr) if sr is not None and sg is not None else None,
+            "sharpe_3y": _sharpe(recent), "sharpe_h1": _sharpe(x.iloc[:half]), "sharpe_h2": _sharpe(x.iloc[half:]),
+            "hit": float((x > 0).mean()) if len(x) else None, "turnover": turnover,
             "years": years, "se": 1 / math.sqrt(years) if years > 0 else None,
             "t_stat": sr * math.sqrt(years) if sr is not None else None,
-            "equity": (x.cumsum()).resample("W").last().dropna()}
+            "equity": (x.cumsum()).resample("W").last().dropna() if len(x) else pd.Series(dtype=float)}
+
+
+def _costs(pos: pd.Series, unit_cost, rolls: pd.DatetimeIndex) -> pd.Series:
+    """Cost of trading ``pos``: |change| x one-way cost every day, plus |position| x cost on roll days
+    (rolling is a calendar-spread trade, roughly one one-way cost)."""
+    p = pos.replace([np.inf, -np.inf], np.nan).fillna(0.0)
+    uc = unit_cost if isinstance(unit_cost, pd.Series) else pd.Series(unit_cost, index=p.index)
+    uc = uc.reindex(p.index).ffill().bfill()
+    roll = pd.Series(p.index.isin(rolls), index=p.index).astype(float)
+    return (p.diff().abs().fillna(0.0) + p.abs() * roll) * uc
 
 
 def _vol_scale(r: pd.Series) -> pd.Series:
@@ -81,7 +143,12 @@ def outright_sources(px: pd.Series, symbol: str, carry_now: float | None) -> lis
     yield from today's curve, ln(F1 / F2) / (T2 - T1)."""
     r = clean_returns(px, symbol)
     scale = _vol_scale(r)
+    cost = COST.get(symbol, DEFAULT_COST)
+    rolls = roll_days(r.index, [symbol])
     rows = []
+
+    def perf(pos: pd.Series) -> dict:
+        return _perf(pos * r, _costs(pos, cost, rolls), pos)
 
     # cumulative clean return is the right momentum input: price levels include roll gaps
     cum = r.cumsum()
@@ -89,29 +156,28 @@ def outright_sources(px: pd.Series, symbol: str, carry_now: float | None) -> lis
                                         ("trend_3m", "Trend 3m", 63, 0, "Hurst, Ooi & Pedersen (2017)")):
         sig = cum.shift(skip) - cum.shift(look)
         pos = np.sign(sig).shift(1) * scale
-        perf = _perf(pos * r)
+        stats = perf(pos)
         now = float(sig.iloc[-1]) if len(sig) and pd.notna(sig.iloc[-1]) else None
         rows.append({"source": key, "label": label, "ref": ref, "signal": now,
                      "signal_text": f"{now * 100:+.1f}% past return" if now is not None else "—",
                      "side": None if now is None else ("long" if now > 0 else "short"),
                      "strength": None if now is None else float(np.tanh(now / (r.std() * math.sqrt(look)))),
-                     **perf})
+                     **stats})
 
     # carry: monthly proxy from roll gaps, applied over the following month
     rr = roll_returns(px, symbol)
     if len(rr) > 24:
         c = -rr * 12
         carry_hist = c.reindex(r.index.union(c.index)).ffill(limit=30).reindex(r.index)
-        pos = np.sign(carry_hist).shift(1) * scale
-        perf = _perf(pos * r)
+        stats = perf(np.sign(carry_hist).shift(1) * scale)
     else:
-        perf = _perf(pd.Series(dtype=float))
+        stats = _perf(pd.Series(dtype=float))
     rows.append({"source": "carry", "label": "Carry (roll yield)", "ref": "Koijen et al. (2018)",
                  "signal": carry_now,
                  "signal_text": f"{carry_now * 100:+.1f}%/yr roll yield" if carry_now is not None else "—",
                  "side": None if carry_now is None else ("long" if carry_now > 0 else "short"),
                  "strength": None if carry_now is None else float(np.tanh(carry_now / 0.15)),
-                 **perf})
+                 **stats})
 
     # seasonality: same-calendar-month mean of previous years only
     monthly = r.groupby([r.index.year, r.index.month]).sum()
@@ -120,8 +186,7 @@ def outright_sources(px: pd.Series, symbol: str, carry_now: float | None) -> lis
     exp_mean = mframe.expanding(min_periods=5).mean().shift(1)  # by year: uses years strictly before
     day_sig = pd.Series([exp_mean.at[d.year, d.month] if d.year in exp_mean.index and d.month in exp_mean.columns
                          else np.nan for d in r.index], index=r.index)
-    pos = np.sign(day_sig) * scale
-    perf = _perf(pos * r)
+    stats = perf(np.sign(day_sig) * scale)
     nxt = (r.index[-1] + pd.offsets.MonthBegin(1)).month
     cur = r.index[-1].month
     hist = mframe.loc[mframe.index < r.index[-1].year]
@@ -139,28 +204,34 @@ def outright_sources(px: pd.Series, symbol: str, carry_now: float | None) -> lis
                  "strength": tstat(m_now) / 3 if tstat(m_now) is not None else None,
                  "months": {int(k): {"mean": float(v.mean()), "hit": float((v > 0).mean()), "t": tstat(v), "n": int(len(v))}
                             for k, v in hist.items() if len(v.dropna())},
-                 **perf})
+                 **stats})
     return rows
 
 
-def spread_source(s: pd.Series, window: int = 252) -> dict:
-    """Mean reversion of a spread: position -z/2 capped at +/-1 (in units of spread change volatility),
-    from the 1-year rolling z-score at the previous close."""
-    s = s.dropna()
+def spread_source(s: pd.Series, window: int = 252, symbols=(), unit_cost: pd.Series | float = 0.0) -> dict:
+    """Mean reversion and 3-month trend of a spread. ``symbols`` are the legs' products: their roll days are
+    taken out of the series first (see ``roll_adjust``). ``unit_cost`` is the one-way cost of trading one
+    unit of the spread, in spread price units (sum over legs of |coefficient| x cost x price).
+
+    Mean reversion: position -z/2 capped at +/-1 (in units of spread change volatility), from the 1-year
+    rolling z-score at the previous close. Trend: sign of the 3-month change."""
+    raw = s.dropna()
+    s = roll_adjust(raw, symbols) if symbols else raw
+    rolls = roll_days(s.index, symbols) if symbols else pd.DatetimeIndex([])
     d = s.diff()
     mean = s.rolling(window, min_periods=120).mean()
     sd = s.rolling(window, min_periods=120).std()
     z = (s - mean) / sd
     unit = d.rolling(60, min_periods=40).std().shift(1) * math.sqrt(DAYS)
-    pos = (-(z / 2).clip(-1, 1)).shift(1) * (TARGET_VOL / unit)
-    perf = _perf((pos * d).replace([np.inf, -np.inf], np.nan))
+    pos = ((-(z / 2).clip(-1, 1)).shift(1) * (TARGET_VOL / unit)).replace([np.inf, -np.inf], np.nan)
+    perf = _perf(pos * d, _costs(pos, unit_cost, rolls), pos)
     zn = float(z.iloc[-1]) if len(z) and pd.notna(z.iloc[-1]) else None
     trend = s.diff(63).iloc[-1] if len(s) > 63 else np.nan
-    tpos = np.sign(s.diff(63)).shift(1) * (TARGET_VOL / unit)
-    tperf = _perf((tpos * d).replace([np.inf, -np.inf], np.nan))
+    tpos = (np.sign(s.diff(63)).shift(1) * (TARGET_VOL / unit)).replace([np.inf, -np.inf], np.nan)
+    tperf = _perf(tpos * d, _costs(tpos, unit_cost, rolls), tpos)
     return {
         "mr": {"source": "mean_reversion", "label": "Mean reversion", "ref": "Gatev et al. (2006)", "signal": zn,
-               "signal_text": f"z {zn:+.2f} vs 1y" if zn is not None else "—",
+               "signal_text": f"z {zn:+.2f} vs 1y (roll-adjusted)" if zn is not None else "—",
                "side": None if zn is None or abs(zn) < 1 else ("short" if zn > 0 else "long"),
                "strength": None if zn is None else float(np.tanh(-zn / 2)), **perf},
         "trend": {"source": "spread_trend", "label": "Spread trend 3m", "ref": "Hurst et al. (2017)",
@@ -172,8 +243,31 @@ def spread_source(s: pd.Series, window: int = 252) -> dict:
     }
 
 
+def holm(rows: list[dict]) -> None:
+    """Two-sided p-value of each row's net t-stat and its Holm-Bonferroni adjustment across all rows (in place).
+    ``significant`` means it survives the adjustment at 5%."""
+    ps = []
+    for i, r in enumerate(rows):
+        t = r.get("t_stat")
+        if t is not None and np.isfinite(t):
+            p = math.erfc(abs(t) / math.sqrt(2))
+            r["p_value"] = p
+            ps.append((p, i))
+        else:
+            r["p_value"] = r["p_adj"] = None
+            r["significant"] = False
+    ps.sort()
+    m, run = len(ps), 0.0
+    for k, (p, i) in enumerate(ps):
+        run = max(run, min(1.0, (m - k) * p))
+        rows[i]["p_adj"] = run
+        rows[i]["significant"] = bool(run < 0.05 and (rows[i].get("sharpe") or 0) > 0)
+
+
 def score(row: dict) -> float:
-    """Ranking score: today's signal strength times the historical Sharpe ratio when it was positive."""
+    """Ranking score: today's signal strength times the net historical Sharpe ratio when it was positive,
+    halved unless the rule paid in both halves of the sample."""
     sr = row.get("sharpe") or 0.0
     st = abs(row.get("strength") or 0.0)
-    return float(st * max(sr, 0.0))
+    stable = (row.get("sharpe_h1") or 0) > 0 and (row.get("sharpe_h2") or 0) > 0
+    return float(st * max(sr, 0.0) * (1.0 if stable else 0.5))

@@ -255,6 +255,8 @@ export interface EdgeRow {
   instrument: string; name: string; kind: string; source: string; label: string; ref: string;
   signal: number | null; signal_text: string; side: "long" | "short" | null; strength: number | null;
   sharpe: number | null; sharpe_3y: number | null; hit: number | null; years: number; se: number | null; t_stat: number | null;
+  sharpe_gross: number | null; cost_drag: number | null; sharpe_h1: number | null; sharpe_h2: number | null; turnover: number | null;
+  p_value: number | null; p_adj: number | null; significant: boolean;
   score: number; equity: number[];
   months?: Record<string, { mean: number; hit: number; t: number | null; n: number }>;
 }
@@ -274,7 +276,7 @@ export const api = {
   models: (symbol: string) => req<ModelsOut>(`/api/models/${symbol}`),
   simulate: (symbol: string, p: { model: string; horizon: number; levels: number[]; drift: boolean; paths?: number }) =>
     req<SimOut>(`/api/models/${symbol}/simulate?model=${p.model}&horizon=${p.horizon}&levels=${p.levels.join(",")}&drift=${p.drift}&paths=${p.paths ?? 4000}`),
-  edge: () => req<{ rows: EdgeRow[]; target_vol: number }>("/api/edge"),
+  edge: () => req<{ rows: EdgeRow[]; target_vol: number; costs: Record<string, number> }>("/api/edge"),
   news: (q: string, days = 7) => req<{ items: NewsItem[] }>(`/api/news?q=${encodeURIComponent(q)}&days=${days}`),
   aiStatus: () => req<{ available: boolean; model: string }>("/api/ai/status"),
   aiParse: (text: string) => post<{ trade: { legs: LegIn[] }; assumptions: string[]; clarifications: string[] }>("/api/ai/parse", { text }),

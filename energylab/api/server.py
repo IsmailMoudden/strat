@@ -694,7 +694,10 @@ def _edge() -> dict:
             continue
         for r in edge.outright_sources(px, sym, _carry_now(sym)):
             rows.append({"instrument": sym, "name": PRODUCTS[sym].name, "kind": "Outright", **r})
+    from energylab.monitor.spreads import SPREADS
+
     sp = _spreads()
+    closes: dict[str, pd.Series] = {}
     for name in sp.columns:
         s = sp[name].dropna()
         if len(s) < 260:
@@ -702,16 +705,27 @@ def _edge() -> dict:
         if _is_calendar(name):
             continue  # one contract pair: its history mixes time to expiry with market moves
         m = _meta(name)
-        o = edge.spread_source(s)
+        legs = SPREADS[name].legs if name in SPREADS else {}
+        unit_cost = pd.Series(0.0, index=s.index)
+        for sym, coef in legs.items():
+            if sym not in closes:
+                try:
+                    closes[sym] = _front(sym)["close"].dropna()
+                except Exception:  # noqa: BLE001
+                    closes[sym] = pd.Series(dtype=float)
+            px = closes[sym].reindex(s.index).ffill()
+            unit_cost = unit_cost + abs(coef) * edge.COST.get(sym, edge.DEFAULT_COST) * px.fillna(px.mean())
+        o = edge.spread_source(s, symbols=tuple(legs), unit_cost=unit_cost)
         for r in (o["mr"], o["trend"]):
             rows.append({"instrument": name, "name": m["label"], "kind": m["group"], **r})
+    edge.holm(rows)
     for r in rows:
         r["score"] = edge.score(r)
         eq = r.pop("equity")
         eq = eq[eq.index >= eq.index[-1] - pd.DateOffset(years=5)] if len(eq) else eq
         r["equity"] = [round(float(v), 4) for v in eq.values]
     rows.sort(key=lambda r: -r["score"])
-    return _clean({"rows": rows, "target_vol": edge.TARGET_VOL})
+    return _clean({"rows": rows, "target_vol": edge.TARGET_VOL, "costs": edge.COST})
 
 
 @app.get("/api/edge")

@@ -120,6 +120,43 @@ def test_spread_mean_reversion_pays_on_ou():
     assert o["mr"]["sharpe"] > 1.0
 
 
+def test_roll_jumps_do_not_fake_mean_reversion():
+    """A random-walk spread plus a jump on every CL/RB roll day that reverts over the next weeks: the
+    raw series rewards fading the jumps, the roll-adjusted one has no edge."""
+    rng = np.random.default_rng(11)
+    n = 3000
+    idx = _idx(n)
+    rolls = edge.roll_days(idx, ["CL", "RB"])
+    assert 20 < len(rolls) < n / 10
+    walk = np.cumsum(rng.standard_normal(n) * 0.3)
+    jumps = pd.Series(0.0, index=idx)
+    jumps[rolls] = rng.choice([-4.0, 4.0], len(rolls))
+    decaying = jumps.ewm(halflife=8, adjust=False).mean() * 8  # jump, then fades
+    s = pd.Series(walk, index=idx) + decaying
+    raw = edge.spread_source(s)["mr"]
+    adj = edge.spread_source(s, symbols=("CL", "RB"))["mr"]
+    assert raw["sharpe_gross"] > adj["sharpe_gross"] + 0.3
+    # the adjusted series ends at today's actual level
+    assert abs(edge.roll_adjust(s, ["CL", "RB"]).iloc[-1] - s.iloc[-1]) < 1e-9
+
+
+def test_costs_and_holm():
+    rng = np.random.default_rng(6)
+    n = 3000
+    x = np.zeros(n)
+    for t in range(1, n):
+        x[t] = 0.95 * x[t - 1] + rng.standard_normal()
+    s = pd.Series(x, index=_idx(n))
+    free = edge.spread_source(s)["mr"]
+    paid = edge.spread_source(s, unit_cost=0.05)["mr"]
+    assert paid["sharpe"] < free["sharpe"] and paid["cost_drag"] > 0 and paid["turnover"] > 0
+    assert free["sharpe_h1"] is not None and free["sharpe_h2"] is not None
+    rows = [{"t_stat": 5.0, "sharpe": 1.0}, {"t_stat": 2.1, "sharpe": 0.5}, {"t_stat": None}] + [{"t_stat": 0.3, "sharpe": 0.1}] * 20
+    edge.holm(rows)
+    assert rows[0]["significant"] and not rows[1]["significant"] and rows[1]["p_value"] < 0.05
+    assert rows[2]["significant"] is False
+
+
 def test_calendar_resolution():
     asof = dt.date(2026, 12, 24)
     t = calendar.tickers(asof)
