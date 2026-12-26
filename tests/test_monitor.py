@@ -39,10 +39,12 @@ def test_compute_skips_missing_inputs_and_limits_fill():
     bz = pd.Series(75.0, index=idx)
     bz.iloc[2:9] = np.nan
     out = m.compute(pd.DataFrame({"CL": cl, "BZ": bz, "TTF": 30.0, "NG": 3.0}))
-    assert list(out.columns) == ["brent_wti"]  # no fx -> no ttf_hh
+    assert "ttf_hh" not in out and "ttf_brent" not in out  # no fx -> no EUR legs
+    assert set(out.columns) == {"brent_wti", "ng_wti"}
     # idx[1] is a Friday: carried to Monday (3 calendar days) but not to Tuesday
     assert idx[2] - idx[1] == pd.Timedelta(days=3)
-    assert idx[2] in out.index and idx[3] not in out.index and idx[9] in out.index
+    bw = out["brent_wti"].dropna()
+    assert idx[2] in bw.index and idx[3] not in bw.index and idx[9] in bw.index
     assert m.compute(pd.DataFrame({"HO": cl})).empty
 
 
@@ -167,3 +169,70 @@ def test_har_forecast_summary_and_causality():
     r = np.log(prices).diff()
     assert a["target"].iloc[0] == pytest.approx((r.loc[a.index[0]:].iloc[1:6] ** 2).mean())
     assert m.har_forecast(prices.iloc[:100]).empty
+
+
+def test_roll_days_are_left_out_of_change_based_statistics():
+    """A random walk with a big jump every ~21 days that reverts over the next days (a roll artifact):
+    without skipping, the series looks strongly mean-reverting and very volatile; with the roll days
+    skipped, the change-based readouts match the clean walk."""
+    from energylab.monitor import models
+
+    rng = np.random.default_rng(3)
+    n = 1500
+    idx = pd.bdate_range("2019-01-01", periods=n)
+    walk = np.cumsum(rng.standard_normal(n) * 0.2)
+    rolls = idx[25::21]
+    jump = pd.Series(0.0, index=idx)
+    jump[rolls] = rng.choice([-3.0, 3.0], len(rolls))
+    art = jump.ewm(halflife=3, adjust=False).mean() * 3
+    s = pd.Series(walk, index=idx) + art
+    base = models.scorecard(pd.Series(walk, index=idx))
+    raw = models.scorecard(s)
+    clean = models.scorecard(s, skip=rolls)
+    assert raw["rv_20"] > 1.5 * base["rv_20"]
+    assert clean["rv_20"] < raw["rv_20"]
+    assert m.stats.half_life(s.tail(252), rolls) > m.stats.half_life(s.tail(252))
+    # level readouts keep the quoted series
+    assert clean["z_1y"] == raw["z_1y"]
+    assert clean["roll_days_1y"] > 5
+    sp = m.stats.spliced(s, rolls)
+    assert abs(sp.iloc[-1] - s.iloc[-1]) < 1e-12
+
+
+def test_flag_on_a_roll_day_is_info_not_alert():
+    idx = pd.bdate_range("2023-01-01", periods=400)
+    rng = np.random.default_rng(1)
+    s = pd.Series(np.cumsum(rng.standard_normal(400) * 0.1), index=idx)
+    s.iloc[-1] += 5.0  # huge move on the last day
+    df = pd.DataFrame({"crack_321": s})
+    assert any(f.metric == "daily_move" for f in m.scan(df))
+    flagged = m.scan(df, skip={"crack_321": idx[-1:]})
+    assert not any(f.metric == "daily_move" for f in flagged)
+    assert any(f.metric == "roll_day" and f.severity == "info" for f in flagged)
+
+
+def test_comparable_days_and_offsets():
+    from energylab import edge
+
+    idx = pd.bdate_range("2026-11-02", "2026-12-31")
+    ok, off = edge.comparable_days(idx, ["RB", "HO", "CL"])
+    assert off == {"RB": 0, "HO": 0, "CL": 0}
+    # late December: WTI has rolled to February, RBOB and ULSD are still January
+    assert not ok[pd.Timestamp("2026-12-24")] and ok[pd.Timestamp("2026-12-10")]
+    ok, off = edge.comparable_days(idx, ["HO", "BZ"])
+    assert off == {"HO": 0, "BZ": 1} and ok.all()  # Brent's front is always one month ahead of ULSD's
+
+
+def test_ou_fit_refuses_near_unit_root():
+    from energylab.monitor import models
+
+    rng = np.random.default_rng(4)
+    # a trending series: AR(1) on it gives phi near 1 and an absurd long-run mean
+    walk = pd.Series(np.cumsum(0.5 + rng.standard_normal(400)), index=pd.bdate_range("2024-01-01", periods=400))
+    fit = models.ou_fit(walk)
+    assert not np.isfinite(fit["mu"]) and not np.isfinite(fit["s_score"])
+    x = np.zeros(400)
+    for t in range(1, 400):
+        x[t] = 0.9 * x[t - 1] + rng.standard_normal()
+    ok = models.ou_fit(pd.Series(x, index=walk.index))
+    assert np.isfinite(ok["mu"]) and 3 < ok["half_life"] < 15

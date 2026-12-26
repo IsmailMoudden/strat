@@ -25,7 +25,7 @@ export function Notes({ market, ai }: { market: Market; ai: { available: boolean
           <p><b style={{ color: "var(--text)" }}>Scenarios.</b> Spot shocks move every forward by the same percentage. Vol shocks are absolute points. Time decay uses calendar days to each leg's option expiry.</p>
           <p><b style={{ color: "var(--text)" }}>Backtest.</b> Re-enters the structure at the same moneyness and tenor on the front-month continuous series and marks it with the model. Roll gaps show up as P&L and there is no calendar-spread risk. Read it as a stress history, not an executable track record.</p>
           <p><b style={{ color: "var(--text)" }}>Monitor.</b> Spreads are built from front-month closes. z-scores, seasonal z, half-life and ADF use only past data at each date. ML diagnostics (GMM regimes, IsolationForest anomalies, HAR vol) are refit on rolling past windows.</p>
-          <p><b style={{ color: "var(--text)" }}>Keyboard.</b> <kbd>/</kbd> ticket · <kbd>?</kbd> syntax · <kbd>1</kbd>–<kbd>6</kbd> analysis tabs · <kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>5</kbd> screens · <kbd>↑</kbd>/<kbd>↓</kbd> in a strike or vol cell steps it (<kbd>Shift</kbd> ×5) · <kbd>Esc</kbd> leaves a field.</p>
+          <p><b style={{ color: "var(--text)" }}>Keyboard.</b> <kbd>/</kbd> ticket · <kbd>p</kbd> presets · <kbd>?</kbd> syntax · <kbd>1</kbd>–<kbd>6</kbd> analysis tabs · <kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>5</kbd> screens · <kbd>↑</kbd>/<kbd>↓</kbd> in a strike or vol cell steps it (<kbd>Shift</kbd> ×5) · <kbd>Esc</kbd> leaves a field.</p>
         </div>
       </section>
     </div>
