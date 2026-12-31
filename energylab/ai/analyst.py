@@ -4,37 +4,27 @@
 - `analyze(session, question)`: an analyst loop (SDK tool runner) that calls the lab tools (pricing, scenarios,
   vol surface, backtest, monitor, news, COT) and writes a markdown research note.
 
-Credentials: the Anthropic client resolves `ANTHROPIC_API_KEY` or an `ant auth login` profile.
-Model: `ENERGYLAB_MODEL` (default claude-opus-5-6), effort `ENERGYLAB_EFFORT` (default high).
+Provider, credentials, model and effort come from `energylab.ai.llm` (Claude API or Microsoft Foundry).
 """
 from __future__ import annotations
 
 import datetime as dt
 import logging
-import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from energylab.ai import llm
 from energylab.ai import tools as T
 from energylab.instruments import Leg, MarketSnapshot, Trade
 
 log = logging.getLogger(__name__)
 
-MODEL = os.environ.get("ENERGYLAB_MODEL", "claude-opus-5-6")
-EFFORT = os.environ.get("ENERGYLAB_EFFORT", "high")
-FALLBACK_BETA = "server-side-fallback-2026-07-01"
-
-
-def get_client():
-    """Anthropic client, or a clear RuntimeError explaining how to sign in."""
-    try:
-        import anthropic
-    except ImportError as e:  # pragma: no cover
-        raise RuntimeError("Install the AI extra: pip install -e '.[ai]'") from e
-    return anthropic.Anthropic()
+MODEL = llm.profile().model
+EFFORT = llm.profile().effort
+get_client = llm.get_client
 
 
 # ---------------------------------------------------------------- parsing
@@ -95,8 +85,7 @@ def parse_trade(text: str, snapshot: MarketSnapshot, client=None) -> tuple[Trade
         messages=[{"role": "user", "content": msg}],
         output_format=ParsedTrade,
         output_config={"effort": "medium"},
-        betas=[FALLBACK_BETA],
-        fallbacks="default",
+        **llm.request_options(),
     )
     if resp.stop_reason not in ("end_turn", "stop_sequence") or resp.parsed_output is None:
         raise RuntimeError(f"trade parsing failed (stop_reason={resp.stop_reason})")
@@ -235,8 +224,7 @@ def analyze(session: T.LabSession, question: str | None = None, language: str = 
         messages=[{"role": "user", "content": prompt}],
         output_config={"effort": EFFORT},
         max_iterations=max_iterations,
-        betas=[FALLBACK_BETA],
-        fallbacks="default",
+        **llm.runner_options(),
     )
     calls: list[dict] = []
     last = None

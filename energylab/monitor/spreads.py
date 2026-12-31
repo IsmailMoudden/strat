@@ -20,28 +20,50 @@ class SpreadDef:
     legs: dict[str, float]
     unit: str
     description: str
+    group: str = "Cracks"
 
 
 _HO = PRODUCTS["HO"].to_usd_bbl
 _RB = PRODUCTS["RB"].to_usd_bbl
+
+# Thermal parity: one barrel of crude carries about 5.8 MMBtu.
+BBL_TO_MMBTU = 5.8
 
 SPREADS: dict[str, SpreadDef] = {
     d.name: d
     for d in (
         SpreadDef("crack_321", "3-2-1 crack", {"RB": 2 * _RB / 3, "HO": _HO / 3, "CL": -1.0}, "USD/bbl",
                   "Refining margin proxy: 2 bbl gasoline + 1 bbl ULSD per 3 bbl WTI, per bbl of crude."),
+        SpreadDef("crack_211", "2-1-1 crack", {"RB": _RB / 2, "HO": _HO / 2, "CL": -1.0}, "USD/bbl",
+                  "Balanced refinery yield: 1 bbl gasoline + 1 bbl ULSD per 2 bbl WTI, per bbl of crude."),
         SpreadDef("ho_crack", "Heating oil crack", {"HO": _HO, "CL": -1.0}, "USD/bbl",
                   "NY Harbor ULSD minus WTI."),
         SpreadDef("rb_crack", "Gasoline crack", {"RB": _RB, "CL": -1.0}, "USD/bbl",
                   "RBOB gasoline minus WTI."),
+        SpreadDef("ho_brent", "ULSD - Brent crack", {"HO": _HO, "BZ": -1.0}, "USD/bbl",
+                  "NY Harbor ULSD against waterborne Brent: the margin of an Atlantic basin diesel refiner."),
+        SpreadDef("rb_brent", "RBOB - Brent crack", {"RB": _RB, "BZ": -1.0}, "USD/bbl",
+                  "RBOB against Brent: the margin on European gasoline cargoes sold into New York."),
+        SpreadDef("ho_rb", "Diesel - gasoline", {"HO": _HO, "RB": -_RB}, "USD/bbl",
+                  "ULSD minus RBOB, the 'heat-gas' product spread: winter distillate demand against summer "
+                  "driving season.", "Products"),
         SpreadDef("brent_wti", "Brent - WTI", {"BZ": 1.0, "CL": -1.0}, "USD/bbl",
-                  "Atlantic basin crude differential."),
-        SpreadDef("cl_m1m2", "WTI M1-M2", {"CL1": 1.0, "CL2": -1.0}, "USD/bbl",
-                  "Prompt WTI calendar spread; positive means backwardation."),
-        SpreadDef("ng_m1m2", "Henry Hub M1-M2", {"NG1": 1.0, "NG2": -1.0}, "USD/MMBtu",
-                  "Prompt natural gas calendar spread; positive means backwardation."),
+                  "Atlantic basin crude differential (US export arbitrage). Front months roll on different "
+                  "dates, so roll days add noise: see the same-tenor version under calendar spreads.", "Regional"),
         SpreadDef("ttf_hh", "TTF - Henry Hub", {"TTF": 1.0 / MWH_TO_MMBTU, "NG": -1.0}, "USD/MMBtu",
-                  "European minus US gas price, TTF converted from EUR/MWh."),
+                  "European minus US gas price, TTF converted from EUR/MWh: the gross US LNG export margin "
+                  "before liquefaction and shipping.", "Regional"),
+        SpreadDef("ttf_brent", "TTF - Brent parity", {"TTF": 1.0 / MWH_TO_MMBTU, "BZ": -1.0 / BBL_TO_MMBTU},
+                  "USD/MMBtu",
+                  "European gas against Brent on a thermal basis (Brent / 5.8): gas above zero is priced "
+                  "above oil-indexed parity.", "Inter-commodity"),
+        SpreadDef("ng_wti", "Henry Hub - WTI parity", {"NG": 1.0, "CL": -1.0 / BBL_TO_MMBTU}, "USD/MMBtu",
+                  "US gas against WTI on a thermal basis (WTI / 5.8). Persistently negative since the shale "
+                  "boom; changes in the gap show oil-gas decoupling.", "Inter-commodity"),
+        SpreadDef("cl_m1m2", "WTI M1-M2", {"CL1": 1.0, "CL2": -1.0}, "USD/bbl",
+                  "Prompt WTI calendar spread; positive means backwardation.", "Calendar"),
+        SpreadDef("ng_m1m2", "Henry Hub M1-M2", {"NG1": 1.0, "NG2": -1.0}, "USD/MMBtu",
+                  "Prompt natural gas calendar spread; positive means backwardation.", "Calendar"),
     )
 }
 

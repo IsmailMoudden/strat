@@ -16,7 +16,7 @@ In parallel, a monitor tracks cracks and spreads with causal statistics and ML d
 | Vol | flat / parametric / SVI surfaces, smile tables, 25d/10d risk reversals and butterflies, ETF-chain proxy | `energylab/volsurface.py` |
 | Trade analytics | leg valuation, money greeks, payoff at expiry and before, scenario grids, breakevens, P(profit) | `energylab/analytics.py` |
 | Backtest | model-priced monthly replay of an option structure, signal backtests, P&L statistics | `energylab/backtest/` |
-| Monitor | 3-2-1 / HO / RB cracks, Brent-WTI, TTF-HH, calendars; z-scores, seasonal z, ADF, half-life, flags; causal GMM regimes, IsolationForest anomalies, log-HAR vol | `energylab/monitor/` |
+| Monitor | 3-2-1 / HO / RB cracks, Brent-WTI, TTF-HH, calendars; z-scores, seasonal z, half-life, flags, log-HAR vol (models removed after the audit: `docs/MODEL_AUDIT.md`) | `energylab/monitor/` |
 | AI analyst | Claude parses free-text trades (structured outputs) and runs an analyst loop over the lab's tools | `energylab/ai/` |
 | Interfaces | Streamlit app, CLI, MCP server (use the lab from Claude Code / Desktop) | `app/`, `energylab/cli.py`, `energylab/mcp_server.py` |
 
@@ -37,7 +37,7 @@ The trading UI (`web/`, React + TypeScript, served by the FastAPI app in `energy
   structure templates, an editable leg blotter with money greeks, a risk panel, and tabs for payoff (expiry / T+mid /
   today), spot × vol scenario matrix by horizon, greeks vs spot, smile with legs marked, backtest and the AI analyst.
 - **Curves**: forward curves, ATM vol term structure, contract table, front-month candles.
-- **Monitor**: cracks and spreads with z-scores, seasonal z, half-life, flags, and ML diagnostics (regimes, anomalies).
+- **Monitor**: cracks and spreads with z-scores, seasonal z, half-life and flags. What each model tells you: `docs/MODELS.md`. Models that failed the walk-forward audit are listed in `docs/MODEL_AUDIT.md`, not on screen.
 - **News**: energy headlines from RSS and GDELT. **Data**: snapshot notes, method and limits, keyboard shortcuts.
 
 Front-end development: `energylab ui --no-browser` in one terminal, `cd web && npm run dev` in another (Vite proxies

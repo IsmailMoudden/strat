@@ -12,7 +12,13 @@ export interface XYSeries {
   dash?: string;
   /** Shade the area between this series and zero: profit/loss tint. */
   shadeZero?: boolean;
+  /** Leave out of the hover tooltip and crosshair dots (e.g. sample paths). */
+  noTip?: boolean;
+  opacity?: number;
 }
+
+/** Filled band between two curves (e.g. simulation percentiles). */
+export interface Band { lo: (number | null)[]; hi: (number | null)[]; color: string; opacity?: number }
 
 export interface VLine { x: number; label?: string; color?: string; dash?: boolean }
 export interface Point { x: number; y: number; label?: string; color?: string; shape?: "dot" | "tri-up" | "tri-down" }
@@ -28,11 +34,12 @@ interface Props {
   points?: Point[];
   yDomain?: [number, number];
   pad?: number;
+  bands?: Band[];
 }
 
 const M = { t: 10, r: 14, b: 22, l: 64 };
 
-export function XYChart({ x, series, xFormat = (v) => v.toFixed(2), yFormat = (v) => v.toFixed(0), tipX, zero = true, vlines = [], points = [], yDomain, pad = 0.06 }: Props) {
+export function XYChart({ x, series, xFormat = (v) => v.toFixed(2), yFormat = (v) => v.toFixed(0), tipX, zero = true, vlines = [], points = [], yDomain, pad = 0.06, bands = [] }: Props) {
   const [ref, { w, h }] = useSize<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
 
@@ -42,13 +49,14 @@ export function XYChart({ x, series, xFormat = (v) => v.toFixed(2), yFormat = (v
     let lo = Infinity, hi = -Infinity;
     for (const s of series) for (const v of s.y) if (v != null && Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
     for (const p of points) { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); }
+    for (const b of bands) for (const v of [...b.lo, ...b.hi]) if (v != null && Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
     if (zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
     if (!Number.isFinite(lo)) { lo = -1; hi = 1; }
     if (hi - lo < 1e-9) { hi += 1; lo -= 1; }
     const span = hi - lo;
     const ys = scaleLinear().domain(yDomain ?? [lo - span * pad, hi + span * pad]).range([h - M.b, M.t]).nice(6);
     return { xs, ys };
-  }, [w, h, x, series, points, zero, yDomain, pad]);
+  }, [w, h, x, series, points, zero, yDomain, pad, bands]);
 
   const onMove = (e: React.MouseEvent<SVGRectElement>) => {
     if (!geo) return;
@@ -87,6 +95,11 @@ export function XYChart({ x, series, xFormat = (v) => v.toFixed(2), yFormat = (v
               {v.label && <text x={geo.xs(v.x) + 4} y={M.t + 9} fill={v.color ?? "var(--text-3)"} fontSize={10} fontFamily="var(--mono)">{v.label}</text>}
             </g>
           ))}
+          {bands.map((b, bi) => {
+            const pts = x.map((xv, i) => [xv, b.lo[i], b.hi[i]] as [number, number | null, number | null]);
+            const ar = area<[number, number | null, number | null]>().defined((d) => d[1] != null && d[2] != null).x((d) => geo.xs(d[0])).y0((d) => geo.ys(d[1] as number)).y1((d) => geo.ys(d[2] as number));
+            return <path key={`b${bi}`} d={ar(pts) ?? ""} fill={b.color} opacity={b.opacity ?? 0.15} />;
+          })}
           {series.map((s) => {
             const pts = x.map((xv, i) => [xv, s.y[i]] as [number, number | null]);
             const ln = line<[number, number | null]>().defined((d) => d[1] != null && Number.isFinite(d[1])).x((d) => geo.xs(d[0])).y((d) => geo.ys(d[1] as number));
@@ -99,7 +112,7 @@ export function XYChart({ x, series, xFormat = (v) => v.toFixed(2), yFormat = (v
                     <path d={ar(pts) ?? ""} fill="var(--down)" opacity={0.08} clipPath="url(#clip-neg)" />
                   </>
                 )}
-                <path d={ln(pts) ?? ""} fill="none" stroke={s.color} strokeWidth={s.width ?? 2} strokeDasharray={s.dash} strokeLinejoin="round" />
+                <path d={ln(pts) ?? ""} fill="none" stroke={s.color} strokeWidth={s.width ?? 2} strokeDasharray={s.dash} strokeLinejoin="round" opacity={s.opacity} />
               </g>
             );
           })}
@@ -114,7 +127,7 @@ export function XYChart({ x, series, xFormat = (v) => v.toFixed(2), yFormat = (v
           {hover != null && (
             <g pointerEvents="none">
               <line x1={geo.xs(x[hover])} x2={geo.xs(x[hover])} y1={M.t} y2={h - M.b} stroke="var(--text-3)" strokeWidth={1} />
-              {series.map((s) => s.y[hover] != null && (
+              {series.filter((s) => !s.noTip).map((s) => s.y[hover] != null && (
                 <circle key={s.name} cx={geo.xs(x[hover])} cy={geo.ys(s.y[hover] as number)} r={4} fill={s.color} stroke="var(--panel)" strokeWidth={2} />
               ))}
             </g>
@@ -125,7 +138,7 @@ export function XYChart({ x, series, xFormat = (v) => v.toFixed(2), yFormat = (v
       {geo && hover != null && (
         <div className="tip" style={{ left: Math.min(geo.xs(x[hover]) + 12, w - 200), top: M.t + 4 }}>
           <div className="dim" style={{ marginBottom: 3 }}>{tipX ? tipX(x[hover], hover) : xFormat(x[hover])}</div>
-          {series.map((s) => (
+          {series.filter((s) => !s.noTip).map((s) => (
             <div className="row" key={s.name}>
               <span><i style={{ display: "inline-block", width: 8, height: 2, background: s.color, marginRight: 6, verticalAlign: 3 }} />{s.name}</span>
               <span>{s.y[hover] == null ? "—" : yFormat(s.y[hover] as number)}</span>

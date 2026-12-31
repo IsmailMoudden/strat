@@ -327,33 +327,16 @@ def page_monitor():
     c1.plotly_chart(line(s.tail(1500), col), width="stretch")
     z = pd.DataFrame({"rolling z (252d)": stats.rolling_z(s, 252), "seasonal z (5y)": stats.seasonal_z(s)})
     c2.plotly_chart(line(z.tail(1500), "z-scores"), width="stretch")
-    m = st.columns(4)
+    m = st.columns(3)
     hl = stats.half_life(s.tail(756))
     m[0].metric("Half-life (3y)", f"{hl:.0f} d" if np.isfinite(hl) else "n/a")
-    adf = stats.adf(s.tail(756))
-    m[1].metric("ADF p-value (3y)", f"{adf.get('pvalue', float('nan')):.3f}")
-    m[2].metric("Percentile (1y)", f"{stats.percentile_rank(s, 252).iloc[-1]:.0%}")
-    m[3].metric("Last", f"{s.iloc[-1]:.2f}")
-    st.markdown("##### ML diagnostics (descriptive, not forecasts of returns)")
-    base = st.selectbox("Series for ML", list(load_spreads().columns) + SYMBOLS, index=len(sp.columns))
-    series = sp[base].dropna() if base in sp else load_history(PRODUCTS[base].yahoo_continuous)["close"].dropna()
-    if st.button("Run regimes / anomalies / HAR vol"):
-        rets = series.diff() if base in sp else np.log(series).diff()
-        rg = ml.regimes(rets.dropna())
-        fig = go.Figure(go.Scatter(x=series.index, y=series.values, mode="lines", name=base))
-        lab = rg.iloc[:, 0].reindex(series.index)
-        for k in sorted(lab.dropna().unique()):
-            idx = lab[lab == k].index
-            fig.add_trace(go.Scatter(x=idx, y=series.reindex(idx), mode="markers", marker=dict(size=3), name=f"regime {int(k)}"))
-        fig.update_layout(title="Volatility regimes (causal GMM)", height=360)
-        st.plotly_chart(fig, width="stretch")
-        feats = pd.DataFrame({"ret": rets, "absret": rets.abs(), "vol20": rets.rolling(20).std()}).dropna()
-        an = ml.anomalies(feats)
-        st.plotly_chart(line(an.tail(1000).rename("anomaly score"), "Anomaly score (causal IsolationForest)", 260),
-                        width="stretch")
-        if base not in sp:
-            hf = ml.har_forecast(series)
-            st.json(hf.attrs.get("summary", {}))
+    m[1].metric("Percentile (1y)", f"{stats.percentile_rank(s, 252).iloc[-1]:.0%}")
+    m[2].metric("Last", f"{s.iloc[-1]:.2f}")
+    st.markdown("##### Vol forecast (log-HAR, descriptive)")
+    base = st.selectbox("Product", SYMBOLS)
+    if st.button("Run HAR vol"):
+        hf = ml.har_forecast(load_history(PRODUCTS[base].yahoo_continuous)["close"].dropna())
+        st.json(hf.attrs.get("summary", {}))
 
 
 # ---------------------------------------------------------------- layout
