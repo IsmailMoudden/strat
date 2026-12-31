@@ -1,0 +1,1603 @@
+{
+  "variants": {
+    "autumn_nov_aug1": {
+      "years": 18,
+      "mean": 3.21,
+      "median": 0.74,
+      "t": 1.78,
+      "p": 0.0758,
+      "wins": "10/18",
+      "sign_test_p": 0.8145,
+      "front_move_mean": 11.74,
+      "priced_in_share": 0.72,
+      "worst": -5.06,
+      "halves": [
+        2.08,
+        4.34
+      ],
+      "holm_p": 0.5306
+    },
+    "autumn_dec_aug1": {
+      "years": 18,
+      "mean": 0.51,
+      "median": -0.16,
+      "t": 0.47,
+      "p": 0.6361,
+      "wins": "9/18",
+      "sign_test_p": 1.0,
+      "front_move_mean": 10.46,
+      "priced_in_share": 0.94,
+      "worst": -9.0,
+      "halves": [
+        0.46,
+        0.56
+      ],
+      "holm_p": 1.0
+    },
+    "autumn_nov_jul15": {
+      "years": 18,
+      "mean": 2.68,
+      "median": -0.73,
+      "t": 1.44,
+      "p": 0.1506,
+      "wins": "7/18",
+      "sign_test_p": 0.4807,
+      "front_move_mean": 13.51,
+      "priced_in_share": 0.79,
+      "worst": -4.85,
+      "halves": [
+        0.83,
+        4.53
+      ],
+      "holm_p": 0.9036
+    },
+    "autumn_nov_aug15": {
+      "years": 18,
+      "mean": 2.46,
+      "median": 0.17,
+      "t": 1.42,
+      "p": 0.1545,
+      "wins": "9/18",
+      "sign_test_p": 1.0,
+      "front_move_mean": 10.2,
+      "priced_in_share": 0.75,
+      "worst": -4.68,
+      "halves": [
+        1.24,
+        3.68
+      ],
+      "holm_p": 0.9036
+    },
+    "spring_may_jan1": {
+      "years": 18,
+      "mean": 1.04,
+      "median": 3.51,
+      "t": 0.27,
+      "p": 0.7871,
+      "wins": "13/18",
+      "sign_test_p": 0.0963,
+      "front_move_mean": 9.48,
+      "priced_in_share": 0.88,
+      "worst": -57.39,
+      "halves": [
+        5.07,
+        -2.99
+      ],
+      "holm_p": 1.0
+    },
+    "spring_jun_feb1": {
+      "years": 18,
+      "mean": 3.98,
+      "median": 3.03,
+      "t": 2.14,
+      "p": 0.032,
+      "wins": "12/18",
+      "sign_test_p": 0.2379,
+      "front_move_mean": 11.79,
+      "priced_in_share": 0.65,
+      "worst": -12.95,
+      "halves": [
+        5.15,
+        2.82
+      ],
+      "holm_p": 0.256
+    },
+    "spring_may_feb1": {
+      "years": 18,
+      "mean": 0.23,
+      "median": 1.08,
+      "t": 0.06,
+      "p": 0.9511,
+      "wins": "11/18",
+      "sign_test_p": 0.4807,
+      "front_move_mean": 8.17,
+      "priced_in_share": 0.96,
+      "worst": -57.39,
+      "halves": [
+        4.32,
+        -3.86
+      ],
+      "holm_p": 1.0
+    },
+    "spring_may_jan15": {
+      "years": 18,
+      "mean": 0.75,
+      "median": 2.54,
+      "t": 0.2,
+      "p": 0.8413,
+      "wins": "11/18",
+      "sign_test_p": 0.4807,
+      "front_move_mean": 9.81,
+      "priced_in_share": 0.91,
+      "worst": -56.51,
+      "halves": [
+        4.87,
+        -3.36
+      ],
+      "holm_p": 1.0
+    }
+  },
+  "trades": {
+    "autumn_nov_aug1": [
+      {
+        "year": 2006,
+        "contract": "RBX06",
+        "entry": "2006-08-02",
+        "exit": "2006-10-31",
+        "entry_spread": -1.01,
+        "entry_front": 11.89,
+        "pnl": 4.77,
+        "front_move": 17.77
+      },
+      {
+        "year": 2007,
+        "contract": "RBX07",
+        "entry": "2007-08-01",
+        "exit": "2007-10-31",
+        "entry_spread": -7.06,
+        "entry_front": -1.64,
+        "pnl": -0.1,
+        "front_move": 5.42
+      },
+      {
+        "year": 2008,
+        "contract": "RBX08",
+        "entry": "2008-08-01",
+        "exit": "2008-10-31",
+        "entry_spread": -21.04,
+        "entry_front": -14.83,
+        "pnl": 2.59,
+        "front_move": 8.9
+      },
+      {
+        "year": 2009,
+        "contract": "RBX09",
+        "entry": "2009-08-03",
+        "exit": "2009-10-30",
+        "entry_spread": -0.04,
+        "entry_front": 8.32,
+        "pnl": 1.45,
+        "front_move": 9.91
+      },
+      {
+        "year": 2010,
+        "contract": "RBX10",
+        "entry": "2010-08-02",
+        "exit": "2010-10-29",
+        "entry_spread": -6.22,
+        "entry_front": 0.63,
+        "pnl": -1.49,
+        "front_move": 5.46
+      },
+      {
+        "year": 2011,
+        "contract": "RBX11",
+        "entry": "2011-08-01",
+        "exit": "2011-10-31",
+        "entry_spread": -10.08,
+        "entry_front": -1.81,
+        "pnl": 6.62,
+        "front_move": 14.99
+      },
+      {
+        "year": 2012,
+        "contract": "RBX12",
+        "entry": "2012-08-01",
+        "exit": "2012-10-31",
+        "entry_spread": -12.73,
+        "entry_front": -1.05,
+        "pnl": 0.03,
+        "front_move": 11.8
+      },
+      {
+        "year": 2013,
+        "contract": "RBX13",
+        "entry": "2013-08-01",
+        "exit": "2013-10-31",
+        "entry_spread": -10.96,
+        "entry_front": -2.9,
+        "pnl": 2.97,
+        "front_move": 11.13
+      },
+      {
+        "year": 2014,
+        "contract": "RBX14",
+        "entry": "2014-08-01",
+        "exit": "2014-10-31",
+        "entry_spread": -12.47,
+        "entry_front": -5.12,
+        "pnl": 1.92,
+        "front_move": 9.37
+      },
+      {
+        "year": 2015,
+        "contract": "RBX15",
+        "entry": "2015-08-03",
+        "exit": "2015-10-30",
+        "entry_spread": -5.8,
+        "entry_front": 6.05,
+        "pnl": -1.95,
+        "front_move": 10.0
+      },
+      {
+        "year": 2016,
+        "contract": "RBX16",
+        "entry": "2016-08-01",
+        "exit": "2016-10-31",
+        "entry_spread": -4.45,
+        "entry_front": 1.93,
+        "pnl": -2.62,
+        "front_move": 3.86
+      },
+      {
+        "year": 2017,
+        "contract": "RBX17",
+        "entry": "2017-08-01",
+        "exit": "2017-10-31",
+        "entry_spread": -5.63,
+        "entry_front": 0.84,
+        "pnl": -1.32,
+        "front_move": 5.25
+      },
+      {
+        "year": 2018,
+        "contract": "RBX18",
+        "entry": "2018-08-01",
+        "exit": "2018-10-31",
+        "entry_spread": -8.78,
+        "entry_front": -2.18,
+        "pnl": 11.87,
+        "front_move": 18.56
+      },
+      {
+        "year": 2019,
+        "contract": "RBX19",
+        "entry": "2019-08-01",
+        "exit": "2019-10-31",
+        "entry_spread": -12.85,
+        "entry_front": -4.33,
+        "pnl": -2.58,
+        "front_move": 6.05
+      },
+      {
+        "year": 2020,
+        "contract": "RBX20",
+        "entry": "2020-08-03",
+        "exit": "2020-10-30",
+        "entry_spread": -6.26,
+        "entry_front": -1.18,
+        "pnl": -5.06,
+        "front_move": 0.13
+      },
+      {
+        "year": 2021,
+        "contract": "RBX21",
+        "entry": "2021-08-02",
+        "exit": "2021-10-29",
+        "entry_spread": -2.23,
+        "entry_front": 5.84,
+        "pnl": -0.9,
+        "front_move": 7.27
+      },
+      {
+        "year": 2022,
+        "contract": "RBX22",
+        "entry": "2022-08-01",
+        "exit": "2022-10-31",
+        "entry_spread": -29.86,
+        "entry_front": -18.56,
+        "pnl": 28.0,
+        "front_move": 39.4
+      },
+      {
+        "year": 2023,
+        "contract": "RBX23",
+        "entry": "2023-08-01",
+        "exit": "2023-10-31",
+        "entry_spread": -18.56,
+        "entry_front": -6.3,
+        "pnl": 13.59,
+        "front_move": 25.96
+      }
+    ],
+    "autumn_dec_aug1": [
+      {
+        "year": 2006,
+        "contract": "RBZ06",
+        "entry": "2006-08-01",
+        "exit": "2006-11-29",
+        "entry_spread": -5.42,
+        "entry_front": 12.26,
+        "pnl": -1.86,
+        "front_move": 15.92
+      },
+      {
+        "year": 2007,
+        "contract": "RBZ07",
+        "entry": "2007-08-01",
+        "exit": "2007-11-30",
+        "entry_spread": -7.77,
+        "entry_front": -1.64,
+        "pnl": 3.51,
+        "front_move": 9.74
+      },
+      {
+        "year": 2008,
+        "contract": "RBZ08",
+        "entry": "2008-08-01",
+        "exit": "2008-11-28",
+        "entry_spread": -21.88,
+        "entry_front": -14.83,
+        "pnl": 0.19,
+        "front_move": 7.35
+      },
+      {
+        "year": 2009,
+        "contract": "RBZ09",
+        "entry": "2009-08-03",
+        "exit": "2009-11-30",
+        "entry_spread": -1.51,
+        "entry_front": 8.32,
+        "pnl": -0.9,
+        "front_move": 9.03
+      },
+      {
+        "year": 2010,
+        "contract": "RBZ10",
+        "entry": "2010-08-02",
+        "exit": "2010-11-30",
+        "entry_spread": -7.14,
+        "entry_front": 0.63,
+        "pnl": -5.06,
+        "front_move": 2.81
+      },
+      {
+        "year": 2011,
+        "contract": "RBZ11",
+        "entry": "2011-08-01",
+        "exit": "2011-11-30",
+        "entry_spread": -11.34,
+        "entry_front": -1.81,
+        "pnl": 7.59,
+        "front_move": 17.22
+      },
+      {
+        "year": 2012,
+        "contract": "RBZ12",
+        "entry": "2012-08-01",
+        "exit": "2012-11-30",
+        "entry_spread": -14.36,
+        "entry_front": -1.05,
+        "pnl": -2.7,
+        "front_move": 10.71
+      },
+      {
+        "year": 2013,
+        "contract": "RBZ13",
+        "entry": "2013-08-01",
+        "exit": "2013-11-29",
+        "entry_spread": -12.14,
+        "entry_front": -2.9,
+        "pnl": 3.05,
+        "front_move": 12.39
+      },
+      {
+        "year": 2014,
+        "contract": "RBZ14",
+        "entry": "2014-08-01",
+        "exit": "2014-11-28",
+        "entry_spread": -13.36,
+        "entry_front": -5.12,
+        "pnl": 0.28,
+        "front_move": 8.61
+      },
+      {
+        "year": 2015,
+        "contract": "RBZ15",
+        "entry": "2015-08-03",
+        "exit": "2015-11-30",
+        "entry_spread": -7.98,
+        "entry_front": 6.05,
+        "pnl": -9.0,
+        "front_move": 5.12
+      },
+      {
+        "year": 2016,
+        "contract": "RBZ16",
+        "entry": "2016-08-01",
+        "exit": "2016-11-30",
+        "entry_spread": -5.46,
+        "entry_front": 1.93,
+        "pnl": -2.2,
+        "front_move": 5.29
+      },
+      {
+        "year": 2017,
+        "contract": "RBZ17",
+        "entry": "2017-08-01",
+        "exit": "2017-11-30",
+        "entry_spread": -6.8,
+        "entry_front": 0.84,
+        "pnl": 0.03,
+        "front_move": 7.77
+      },
+      {
+        "year": 2018,
+        "contract": "RBZ18",
+        "entry": "2018-08-01",
+        "exit": "2018-11-30",
+        "entry_spread": -9.7,
+        "entry_front": -2.18,
+        "pnl": 7.21,
+        "front_move": 14.83
+      },
+      {
+        "year": 2019,
+        "contract": "RBZ19",
+        "entry": "2019-08-01",
+        "exit": "2019-11-29",
+        "entry_spread": -14.03,
+        "entry_front": -4.33,
+        "pnl": -2.28,
+        "front_move": 7.52
+      },
+      {
+        "year": 2020,
+        "contract": "RBZ20",
+        "entry": "2020-08-03",
+        "exit": "2020-11-30",
+        "entry_spread": -7.39,
+        "entry_front": -1.18,
+        "pnl": -3.0,
+        "front_move": 3.32
+      },
+      {
+        "year": 2021,
+        "contract": "RBZ21",
+        "entry": "2021-08-02",
+        "exit": "2021-11-30",
+        "entry_spread": -3.78,
+        "entry_front": 5.84,
+        "pnl": -0.35,
+        "front_move": 9.37
+      },
+      {
+        "year": 2022,
+        "contract": "RBZ22",
+        "entry": "2022-08-01",
+        "exit": "2022-11-30",
+        "entry_spread": -31.37,
+        "entry_front": -18.56,
+        "pnl": 8.17,
+        "front_move": 21.08
+      },
+      {
+        "year": 2023,
+        "contract": "RBZ23",
+        "entry": "2023-08-01",
+        "exit": "2023-11-30",
+        "entry_spread": -19.95,
+        "entry_front": -6.3,
+        "pnl": 6.45,
+        "front_move": 20.2
+      }
+    ],
+    "autumn_nov_jul15": [
+      {
+        "year": 2006,
+        "contract": "RBX06",
+        "entry": "2006-07-17",
+        "exit": "2006-10-31",
+        "entry_spread": -3.02,
+        "entry_front": 15.96,
+        "pnl": 2.76,
+        "front_move": 21.84
+      },
+      {
+        "year": 2007,
+        "contract": "RBX07",
+        "entry": "2007-07-16",
+        "exit": "2007-10-31",
+        "entry_spread": -7.14,
+        "entry_front": 2.94,
+        "pnl": -0.18,
+        "front_move": 10.0
+      },
+      {
+        "year": 2008,
+        "contract": "RBX08",
+        "entry": "2008-07-15",
+        "exit": "2008-10-31",
+        "entry_spread": -28.22,
+        "entry_front": -22.43,
+        "pnl": -4.59,
+        "front_move": 1.3
+      },
+      {
+        "year": 2009,
+        "contract": "RBX09",
+        "entry": "2009-07-15",
+        "exit": "2009-10-30",
+        "entry_spread": -3.7,
+        "entry_front": 5.29,
+        "pnl": -2.2,
+        "front_move": 6.89
+      },
+      {
+        "year": 2010,
+        "contract": "RBX10",
+        "entry": "2010-07-15",
+        "exit": "2010-10-29",
+        "entry_spread": -6.01,
+        "entry_front": 1.81,
+        "pnl": -1.28,
+        "front_move": 6.64
+      },
+      {
+        "year": 2011,
+        "contract": "RBX11",
+        "entry": "2011-07-15",
+        "exit": "2011-10-31",
+        "entry_spread": -10.88,
+        "entry_front": 0.46,
+        "pnl": 5.82,
+        "front_move": 17.26
+      },
+      {
+        "year": 2012,
+        "contract": "RBX12",
+        "entry": "2012-07-16",
+        "exit": "2012-10-31",
+        "entry_spread": -14.7,
+        "entry_front": 1.13,
+        "pnl": -1.95,
+        "front_move": 13.99
+      },
+      {
+        "year": 2013,
+        "contract": "RBX13",
+        "entry": "2013-07-15",
+        "exit": "2013-10-31",
+        "entry_spread": -9.87,
+        "entry_front": 3.23,
+        "pnl": 4.06,
+        "front_move": 17.26
+      },
+      {
+        "year": 2014,
+        "contract": "RBX14",
+        "entry": "2014-07-15",
+        "exit": "2014-10-31",
+        "entry_spread": -9.32,
+        "entry_front": 1.81,
+        "pnl": 5.07,
+        "front_move": 16.3
+      },
+      {
+        "year": 2015,
+        "contract": "RBX15",
+        "entry": "2015-07-15",
+        "exit": "2015-10-30",
+        "entry_spread": -6.72,
+        "entry_front": 7.98,
+        "pnl": -2.87,
+        "front_move": 11.93
+      },
+      {
+        "year": 2016,
+        "contract": "RBX16",
+        "entry": "2016-07-15",
+        "exit": "2016-10-31",
+        "entry_spread": -5.33,
+        "entry_front": 1.05,
+        "pnl": -3.5,
+        "front_move": 2.98
+      },
+      {
+        "year": 2017,
+        "contract": "RBX17",
+        "entry": "2017-07-17",
+        "exit": "2017-10-31",
+        "entry_spread": -4.91,
+        "entry_front": 2.39,
+        "pnl": -0.6,
+        "front_move": 6.8
+      },
+      {
+        "year": 2018,
+        "contract": "RBX18",
+        "entry": "2018-07-16",
+        "exit": "2018-10-31",
+        "entry_spread": -9.74,
+        "entry_front": -2.18,
+        "pnl": 10.9,
+        "front_move": 18.56
+      },
+      {
+        "year": 2019,
+        "contract": "RBX19",
+        "entry": "2019-07-15",
+        "exit": "2019-10-31",
+        "entry_spread": -11.84,
+        "entry_front": -0.92,
+        "pnl": -1.57,
+        "front_move": 9.45
+      },
+      {
+        "year": 2020,
+        "contract": "RBX20",
+        "entry": "2020-07-15",
+        "exit": "2020-10-30",
+        "entry_spread": -6.05,
+        "entry_front": 0.84,
+        "pnl": -4.85,
+        "front_move": 2.14
+      },
+      {
+        "year": 2021,
+        "contract": "RBX21",
+        "entry": "2021-07-15",
+        "exit": "2021-10-29",
+        "entry_spread": -2.18,
+        "entry_front": 5.75,
+        "pnl": -0.86,
+        "front_move": 7.18
+      },
+      {
+        "year": 2022,
+        "contract": "RBX22",
+        "entry": "2022-07-15",
+        "exit": "2022-10-31",
+        "entry_spread": -34.48,
+        "entry_front": -20.41,
+        "pnl": 23.38,
+        "front_move": 37.55
+      },
+      {
+        "year": 2023,
+        "contract": "RBX23",
+        "entry": "2023-07-17",
+        "exit": "2023-10-31",
+        "entry_spread": -11.38,
+        "entry_front": 2.86,
+        "pnl": 20.77,
+        "front_move": 35.11
+      }
+    ],
+    "autumn_nov_aug15": [
+      {
+        "year": 2006,
+        "contract": "RBX06",
+        "entry": "2006-08-16",
+        "exit": "2006-10-31",
+        "entry_spread": -7.73,
+        "entry_front": 0.38,
+        "pnl": -1.95,
+        "front_move": 6.26
+      },
+      {
+        "year": 2007,
+        "contract": "RBX07",
+        "entry": "2007-08-15",
+        "exit": "2007-10-31",
+        "entry_spread": -6.34,
+        "entry_front": -0.76,
+        "pnl": 0.61,
+        "front_move": 6.3
+      },
+      {
+        "year": 2008,
+        "contract": "RBX08",
+        "entry": "2008-08-15",
+        "exit": "2008-10-31",
+        "entry_spread": -17.18,
+        "entry_front": -10.88,
+        "pnl": 6.45,
+        "front_move": 12.85
+      },
+      {
+        "year": 2009,
+        "contract": "RBX09",
+        "entry": "2009-08-17",
+        "exit": "2009-10-30",
+        "entry_spread": -3.02,
+        "entry_front": 5.25,
+        "pnl": -1.53,
+        "front_move": 6.85
+      },
+      {
+        "year": 2010,
+        "contract": "RBX10",
+        "entry": "2010-08-16",
+        "exit": "2010-10-29",
+        "entry_spread": -6.76,
+        "entry_front": -2.73,
+        "pnl": -2.03,
+        "front_move": 2.1
+      },
+      {
+        "year": 2011,
+        "contract": "RBX11",
+        "entry": "2011-08-15",
+        "exit": "2011-10-31",
+        "entry_spread": -11.93,
+        "entry_front": -2.9,
+        "pnl": 4.77,
+        "front_move": 13.9
+      },
+      {
+        "year": 2012,
+        "contract": "RBX12",
+        "entry": "2012-08-15",
+        "exit": "2012-10-31",
+        "entry_spread": -11.8,
+        "entry_front": -0.04,
+        "pnl": 0.95,
+        "front_move": 12.81
+      },
+      {
+        "year": 2013,
+        "contract": "RBX13",
+        "entry": "2013-08-15",
+        "exit": "2013-10-31",
+        "entry_spread": -11.34,
+        "entry_front": -3.7,
+        "pnl": 2.59,
+        "front_move": 10.33
+      },
+      {
+        "year": 2014,
+        "contract": "RBX14",
+        "entry": "2014-08-15",
+        "exit": "2014-10-31",
+        "entry_spread": -13.06,
+        "entry_front": -6.26,
+        "pnl": 1.33,
+        "front_move": 8.23
+      },
+      {
+        "year": 2015,
+        "contract": "RBX15",
+        "entry": "2015-08-17",
+        "exit": "2015-10-30",
+        "entry_spread": -6.13,
+        "entry_front": 4.16,
+        "pnl": -2.28,
+        "front_move": 8.11
+      },
+      {
+        "year": 2016,
+        "contract": "RBX16",
+        "entry": "2016-08-15",
+        "exit": "2016-10-31",
+        "entry_spread": -6.51,
+        "entry_front": -2.06,
+        "pnl": -4.68,
+        "front_move": -0.13
+      },
+      {
+        "year": 2017,
+        "contract": "RBX17",
+        "entry": "2017-08-15",
+        "exit": "2017-10-31",
+        "entry_spread": -6.17,
+        "entry_front": -0.84,
+        "pnl": -1.86,
+        "front_move": 3.57
+      },
+      {
+        "year": 2018,
+        "contract": "RBX18",
+        "entry": "2018-08-15",
+        "exit": "2018-10-31",
+        "entry_spread": -9.95,
+        "entry_front": -3.91,
+        "pnl": 10.69,
+        "front_move": 16.84
+      },
+      {
+        "year": 2019,
+        "contract": "RBX19",
+        "entry": "2019-08-15",
+        "exit": "2019-10-31",
+        "entry_spread": -14.62,
+        "entry_front": -7.35,
+        "pnl": -4.34,
+        "front_move": 3.02
+      },
+      {
+        "year": 2020,
+        "contract": "RBX20",
+        "entry": "2020-08-17",
+        "exit": "2020-10-30",
+        "entry_spread": -3.78,
+        "entry_front": 1.3,
+        "pnl": -2.58,
+        "front_move": 2.6
+      },
+      {
+        "year": 2021,
+        "contract": "RBX21",
+        "entry": "2021-08-16",
+        "exit": "2021-10-29",
+        "entry_spread": -1.6,
+        "entry_front": 6.43,
+        "pnl": -0.27,
+        "front_move": 7.85
+      },
+      {
+        "year": 2022,
+        "contract": "RBX22",
+        "entry": "2022-08-15",
+        "exit": "2022-10-31",
+        "entry_spread": -32.13,
+        "entry_front": -20.5,
+        "pnl": 25.73,
+        "front_move": 37.46
+      },
+      {
+        "year": 2023,
+        "contract": "RBX23",
+        "entry": "2023-08-15",
+        "exit": "2023-10-31",
+        "entry_spread": -19.4,
+        "entry_front": -7.56,
+        "pnl": 12.75,
+        "front_move": 24.7
+      }
+    ],
+    "spring_may_jan1": [
+      {
+        "year": 2006,
+        "contract": "RBK06",
+        "entry": "2006-01-03",
+        "exit": "2006-04-27",
+        "entry_spread": 7.14,
+        "entry_front": -0.42,
+        "pnl": 0.36,
+        "front_move": 8.02
+      },
+      {
+        "year": 2007,
+        "contract": "RBK07",
+        "entry": "2007-01-03",
+        "exit": "2007-04-30",
+        "entry_spread": 3.99,
+        "entry_front": -1.64,
+        "pnl": 18.04,
+        "front_move": 23.77
+      },
+      {
+        "year": 2008,
+        "contract": "RBK08",
+        "entry": "2008-01-02",
+        "exit": "2008-04-30",
+        "entry_spread": 3.36,
+        "entry_front": -7.18,
+        "pnl": -13.79,
+        "front_move": -3.15
+      },
+      {
+        "year": 2009,
+        "contract": "RBK09",
+        "entry": "2009-01-02",
+        "exit": "2009-04-30",
+        "entry_spread": -9.03,
+        "entry_front": -15.5,
+        "pnl": 15.61,
+        "front_move": 22.18
+      },
+      {
+        "year": 2010,
+        "contract": "RBK10",
+        "entry": "2010-01-04",
+        "exit": "2010-04-30",
+        "entry_spread": 1.81,
+        "entry_front": -3.65,
+        "pnl": 2.59,
+        "front_move": 8.15
+      },
+      {
+        "year": 2011,
+        "contract": "RBK11",
+        "entry": "2011-01-03",
+        "exit": "2011-04-29",
+        "entry_spread": -0.67,
+        "entry_front": -5.29,
+        "pnl": 9.35,
+        "front_move": 14.07
+      },
+      {
+        "year": 2012,
+        "contract": "RBK12",
+        "entry": "2012-01-03",
+        "exit": "2012-04-30",
+        "entry_spread": -5.17,
+        "entry_front": -12.14,
+        "pnl": 5.11,
+        "front_move": 12.18
+      },
+      {
+        "year": 2013,
+        "contract": "RBK13",
+        "entry": "2013-01-02",
+        "exit": "2013-04-30",
+        "entry_spread": -5.59,
+        "entry_front": -10.54,
+        "pnl": 2.42,
+        "front_move": 7.48
+      },
+      {
+        "year": 2014,
+        "contract": "RBK14",
+        "entry": "2014-01-02",
+        "exit": "2014-04-30",
+        "entry_spread": -2.98,
+        "entry_front": -12.26,
+        "pnl": 5.95,
+        "front_move": 15.33
+      },
+      {
+        "year": 2015,
+        "contract": "RBK15",
+        "entry": "2015-01-02",
+        "exit": "2015-04-30",
+        "entry_spread": -2.65,
+        "entry_front": -15.25,
+        "pnl": 5.65,
+        "front_move": 18.35
+      },
+      {
+        "year": 2016,
+        "contract": "RBK16",
+        "entry": "2016-01-04",
+        "exit": "2016-04-29",
+        "entry_spread": 14.87,
+        "entry_front": 6.93,
+        "pnl": -6.27,
+        "front_move": 1.76
+      },
+      {
+        "year": 2017,
+        "contract": "RBK17",
+        "entry": "2017-01-03",
+        "exit": "2017-04-28",
+        "entry_spread": 5.33,
+        "entry_front": -2.31,
+        "pnl": -3.59,
+        "front_move": 4.16
+      },
+      {
+        "year": 2018,
+        "contract": "RBK18",
+        "entry": "2018-01-02",
+        "exit": "2018-04-30",
+        "entry_spread": -0.25,
+        "entry_front": -12.39,
+        "pnl": -1.44,
+        "front_move": 10.79
+      },
+      {
+        "year": 2019,
+        "contract": "RBK19",
+        "entry": "2019-01-02",
+        "exit": "2019-04-30",
+        "entry_spread": -6.43,
+        "entry_front": -15.75,
+        "pnl": 8.09,
+        "front_move": 17.51
+      },
+      {
+        "year": 2020,
+        "contract": "RBK20",
+        "entry": "2020-01-02",
+        "exit": "2020-04-30",
+        "entry_spread": -4.2,
+        "entry_front": -13.44,
+        "pnl": 2.67,
+        "front_move": 12.01
+      },
+      {
+        "year": 2021,
+        "contract": "RBK21",
+        "entry": "2021-01-04",
+        "exit": "2021-04-30",
+        "entry_spread": 1.81,
+        "entry_front": -3.74,
+        "pnl": 4.35,
+        "front_move": 10.0
+      },
+      {
+        "year": 2022,
+        "contract": "RBK22",
+        "entry": "2022-01-03",
+        "exit": "2022-04-29",
+        "entry_spread": 2.27,
+        "entry_front": -4.2,
+        "pnl": -57.39,
+        "front_move": -50.82
+      },
+      {
+        "year": 2023,
+        "contract": "RBK23",
+        "entry": "2023-01-03",
+        "exit": "2023-04-28",
+        "entry_spread": -12.77,
+        "entry_front": -30.49,
+        "pnl": 21.03,
+        "front_move": 38.85
+      }
+    ],
+    "spring_jun_feb1": [
+      {
+        "year": 2006,
+        "contract": "RBM06",
+        "entry": "2006-02-01",
+        "exit": "2006-05-31",
+        "entry_spread": 5.96,
+        "entry_front": -3.36,
+        "pnl": 7.63,
+        "front_move": 17.05
+      },
+      {
+        "year": 2007,
+        "contract": "RBM07",
+        "entry": "2007-02-08",
+        "exit": "2007-05-31",
+        "entry_spread": 2.56,
+        "entry_front": -5.54,
+        "pnl": 12.79,
+        "front_move": 21.0
+      },
+      {
+        "year": 2008,
+        "contract": "RBM08",
+        "entry": "2008-02-01",
+        "exit": "2008-05-30",
+        "entry_spread": 2.31,
+        "entry_front": -6.97,
+        "pnl": -12.95,
+        "front_move": -3.57
+      },
+      {
+        "year": 2009,
+        "contract": "RBM09",
+        "entry": "2009-02-02",
+        "exit": "2009-05-29",
+        "entry_spread": -4.58,
+        "entry_front": -8.11,
+        "pnl": 16.62,
+        "front_move": 20.24
+      },
+      {
+        "year": 2010,
+        "contract": "RBM10",
+        "entry": "2010-02-01",
+        "exit": "2010-05-28",
+        "entry_spread": 3.7,
+        "entry_front": -0.97,
+        "pnl": -2.12,
+        "front_move": 2.65
+      },
+      {
+        "year": 2011,
+        "contract": "RBM11",
+        "entry": "2011-02-01",
+        "exit": "2011-05-31",
+        "entry_spread": -3.53,
+        "entry_front": -10.0,
+        "pnl": 7.38,
+        "front_move": 13.94
+      },
+      {
+        "year": 2012,
+        "contract": "RBM12",
+        "entry": "2012-02-01",
+        "exit": "2012-05-31",
+        "entry_spread": -1.26,
+        "entry_front": -6.47,
+        "pnl": 6.16,
+        "front_move": 11.47
+      },
+      {
+        "year": 2013,
+        "contract": "RBM13",
+        "entry": "2013-02-01",
+        "exit": "2013-05-31",
+        "entry_spread": -1.81,
+        "entry_front": -4.49,
+        "pnl": 1.16,
+        "front_move": 3.95
+      },
+      {
+        "year": 2014,
+        "contract": "RBM14",
+        "entry": "2014-02-03",
+        "exit": "2014-05-30",
+        "entry_spread": -5.08,
+        "entry_front": -16.84,
+        "pnl": 9.69,
+        "front_move": 21.55
+      },
+      {
+        "year": 2015,
+        "contract": "RBM15",
+        "entry": "2015-02-02",
+        "exit": "2015-05-29",
+        "entry_spread": 0.97,
+        "entry_front": -8.95,
+        "pnl": 4.44,
+        "front_move": 14.45
+      },
+      {
+        "year": 2016,
+        "contract": "RBM16",
+        "entry": "2016-02-01",
+        "exit": "2016-05-31",
+        "entry_spread": 9.62,
+        "entry_front": 1.93,
+        "pnl": -4.8,
+        "front_move": 2.98
+      },
+      {
+        "year": 2017,
+        "contract": "RBM17",
+        "entry": "2017-02-01",
+        "exit": "2017-05-31",
+        "entry_spread": 5.0,
+        "entry_front": -3.99,
+        "pnl": -1.02,
+        "front_move": 8.06
+      },
+      {
+        "year": 2018,
+        "contract": "RBM18",
+        "entry": "2018-02-01",
+        "exit": "2018-05-31",
+        "entry_spread": 0.76,
+        "entry_front": -8.15,
+        "pnl": -2.16,
+        "front_move": 6.85
+      },
+      {
+        "year": 2019,
+        "contract": "RBM19",
+        "entry": "2019-02-01",
+        "exit": "2019-05-31",
+        "entry_spread": -10.54,
+        "entry_front": -19.99,
+        "pnl": 8.76,
+        "front_move": 18.31
+      },
+      {
+        "year": 2020,
+        "contract": "RBM20",
+        "entry": "2020-02-03",
+        "exit": "2020-05-29",
+        "entry_spread": 1.43,
+        "entry_front": -4.37,
+        "pnl": 1.03,
+        "front_move": 6.93
+      },
+      {
+        "year": 2021,
+        "contract": "RBM21",
+        "entry": "2021-02-01",
+        "exit": "2021-05-28",
+        "entry_spread": 2.27,
+        "entry_front": -2.39,
+        "pnl": 1.62,
+        "front_move": 6.38
+      },
+      {
+        "year": 2022,
+        "contract": "RBM22",
+        "entry": "2022-02-01",
+        "exit": "2022-05-31",
+        "entry_spread": 2.18,
+        "entry_front": -6.97,
+        "pnl": -2.75,
+        "front_move": 6.51
+      },
+      {
+        "year": 2023,
+        "contract": "RBM23",
+        "entry": "2023-02-01",
+        "exit": "2023-05-31",
+        "entry_spread": -7.73,
+        "entry_front": -20.87,
+        "pnl": 20.23,
+        "front_move": 33.47
+      }
+    ],
+    "spring_may_feb1": [
+      {
+        "year": 2006,
+        "contract": "RBK06",
+        "entry": "2006-02-01",
+        "exit": "2006-04-27",
+        "entry_spread": 5.5,
+        "entry_front": -3.36,
+        "pnl": 2.0,
+        "front_move": 10.96
+      },
+      {
+        "year": 2007,
+        "contract": "RBK07",
+        "entry": "2007-02-02",
+        "exit": "2007-04-30",
+        "entry_spread": 2.18,
+        "entry_front": -4.66,
+        "pnl": 19.85,
+        "front_move": 26.8
+      },
+      {
+        "year": 2008,
+        "contract": "RBK08",
+        "entry": "2008-02-01",
+        "exit": "2008-04-30",
+        "entry_spread": 1.76,
+        "entry_front": -6.97,
+        "pnl": -12.2,
+        "front_move": -3.36
+      },
+      {
+        "year": 2009,
+        "contract": "RBK09",
+        "entry": "2009-02-02",
+        "exit": "2009-04-30",
+        "entry_spread": -4.33,
+        "entry_front": -8.11,
+        "pnl": 10.9,
+        "front_move": 14.78
+      },
+      {
+        "year": 2010,
+        "contract": "RBK10",
+        "entry": "2010-02-01",
+        "exit": "2010-04-30",
+        "entry_spread": 3.86,
+        "entry_front": -0.97,
+        "pnl": 0.53,
+        "front_move": 5.46
+      },
+      {
+        "year": 2011,
+        "contract": "RBK11",
+        "entry": "2011-02-01",
+        "exit": "2011-04-29",
+        "entry_spread": -3.4,
+        "entry_front": -10.0,
+        "pnl": 12.08,
+        "front_move": 18.77
+      },
+      {
+        "year": 2012,
+        "contract": "RBK12",
+        "entry": "2012-02-01",
+        "exit": "2012-04-30",
+        "entry_spread": -0.42,
+        "entry_front": -6.47,
+        "pnl": 0.36,
+        "front_move": 6.51
+      },
+      {
+        "year": 2013,
+        "contract": "RBK13",
+        "entry": "2013-02-01",
+        "exit": "2013-04-30",
+        "entry_spread": -0.71,
+        "entry_front": -4.49,
+        "pnl": -2.45,
+        "front_move": 1.43
+      },
+      {
+        "year": 2014,
+        "contract": "RBK14",
+        "entry": "2014-02-03",
+        "exit": "2014-04-30",
+        "entry_spread": -4.87,
+        "entry_front": -16.84,
+        "pnl": 7.84,
+        "front_move": 19.91
+      },
+      {
+        "year": 2015,
+        "contract": "RBK15",
+        "entry": "2015-02-02",
+        "exit": "2015-04-30",
+        "entry_spread": 1.39,
+        "entry_front": -8.95,
+        "pnl": 1.62,
+        "front_move": 12.05
+      },
+      {
+        "year": 2016,
+        "contract": "RBK16",
+        "entry": "2016-02-01",
+        "exit": "2016-04-29",
+        "entry_spread": 10.5,
+        "entry_front": 1.93,
+        "pnl": -1.91,
+        "front_move": 6.76
+      },
+      {
+        "year": 2017,
+        "contract": "RBK17",
+        "entry": "2017-02-01",
+        "exit": "2017-04-28",
+        "entry_spread": 5.33,
+        "entry_front": -3.99,
+        "pnl": -3.59,
+        "front_move": 5.84
+      },
+      {
+        "year": 2018,
+        "contract": "RBK18",
+        "entry": "2018-02-01",
+        "exit": "2018-04-30",
+        "entry_spread": 0.63,
+        "entry_front": -8.15,
+        "pnl": -2.33,
+        "front_move": 6.55
+      },
+      {
+        "year": 2019,
+        "contract": "RBK19",
+        "entry": "2019-02-01",
+        "exit": "2019-04-30",
+        "entry_spread": -10.71,
+        "entry_front": -19.99,
+        "pnl": 12.37,
+        "front_move": 21.76
+      },
+      {
+        "year": 2020,
+        "contract": "RBK20",
+        "entry": "2020-02-03",
+        "exit": "2020-04-30",
+        "entry_spread": 2.1,
+        "entry_front": -4.37,
+        "pnl": -3.63,
+        "front_move": 2.94
+      },
+      {
+        "year": 2021,
+        "contract": "RBK21",
+        "entry": "2021-02-01",
+        "exit": "2021-04-30",
+        "entry_spread": 2.44,
+        "entry_front": -2.39,
+        "pnl": 3.72,
+        "front_move": 8.65
+      },
+      {
+        "year": 2022,
+        "contract": "RBK22",
+        "entry": "2022-02-01",
+        "exit": "2022-04-29",
+        "entry_spread": 2.27,
+        "entry_front": -6.97,
+        "pnl": -57.39,
+        "front_move": -48.05
+      },
+      {
+        "year": 2023,
+        "contract": "RBK23",
+        "entry": "2023-02-01",
+        "exit": "2023-04-28",
+        "entry_spread": -8.15,
+        "entry_front": -20.87,
+        "pnl": 16.41,
+        "front_move": 29.23
+      }
+    ],
+    "spring_may_jan15": [
+      {
+        "year": 2006,
+        "contract": "RBK06",
+        "entry": "2006-01-17",
+        "exit": "2006-04-27",
+        "entry_spread": 8.11,
+        "entry_front": 2.02,
+        "pnl": -0.6,
+        "front_move": 5.59
+      },
+      {
+        "year": 2007,
+        "contract": "RBK07",
+        "entry": "2007-01-16",
+        "exit": "2007-04-30",
+        "entry_spread": 1.85,
+        "entry_front": -4.66,
+        "pnl": 20.19,
+        "front_move": 26.8
+      },
+      {
+        "year": 2008,
+        "contract": "RBK08",
+        "entry": "2008-01-15",
+        "exit": "2008-04-30",
+        "entry_spread": 1.51,
+        "entry_front": -10.0,
+        "pnl": -11.94,
+        "front_move": -0.34
+      },
+      {
+        "year": 2009,
+        "contract": "RBK09",
+        "entry": "2009-01-15",
+        "exit": "2009-04-30",
+        "entry_spread": -6.43,
+        "entry_front": -13.15,
+        "pnl": 13.0,
+        "front_move": 19.82
+      },
+      {
+        "year": 2010,
+        "contract": "RBK10",
+        "entry": "2010-01-15",
+        "exit": "2010-04-30",
+        "entry_spread": 4.03,
+        "entry_front": -0.04,
+        "pnl": 0.36,
+        "front_move": 4.54
+      },
+      {
+        "year": 2011,
+        "contract": "RBK11",
+        "entry": "2011-01-18",
+        "exit": "2011-04-29",
+        "entry_spread": -1.13,
+        "entry_front": -7.01,
+        "pnl": 9.81,
+        "front_move": 15.79
+      },
+      {
+        "year": 2012,
+        "contract": "RBK12",
+        "entry": "2012-01-17",
+        "exit": "2012-04-30",
+        "entry_spread": -4.49,
+        "entry_front": -11.17,
+        "pnl": 4.44,
+        "front_move": 11.21
+      },
+      {
+        "year": 2013,
+        "contract": "RBK13",
+        "entry": "2013-01-15",
+        "exit": "2013-04-30",
+        "entry_spread": -5.17,
+        "entry_front": -12.77,
+        "pnl": 2.0,
+        "front_move": 9.7
+      },
+      {
+        "year": 2014,
+        "contract": "RBK14",
+        "entry": "2014-01-15",
+        "exit": "2014-04-30",
+        "entry_spread": -3.57,
+        "entry_front": -14.87,
+        "pnl": 6.54,
+        "front_move": 17.93
+      },
+      {
+        "year": 2015,
+        "contract": "RBK15",
+        "entry": "2015-01-15",
+        "exit": "2015-04-30",
+        "entry_spread": -0.08,
+        "entry_front": -13.61,
+        "pnl": 3.09,
+        "front_move": 16.72
+      },
+      {
+        "year": 2016,
+        "contract": "RBK16",
+        "entry": "2016-01-15",
+        "exit": "2016-04-29",
+        "entry_spread": 12.39,
+        "entry_front": 3.65,
+        "pnl": -3.8,
+        "front_move": 5.04
+      },
+      {
+        "year": 2017,
+        "contract": "RBK17",
+        "entry": "2017-01-17",
+        "exit": "2017-04-28",
+        "entry_spread": 6.22,
+        "entry_front": -2.06,
+        "pnl": -4.47,
+        "front_move": 3.91
+      },
+      {
+        "year": 2018,
+        "contract": "RBK18",
+        "entry": "2018-01-16",
+        "exit": "2018-04-30",
+        "entry_spread": 0.38,
+        "entry_front": -9.45,
+        "pnl": -2.07,
+        "front_move": 7.85
+      },
+      {
+        "year": 2019,
+        "contract": "RBK19",
+        "entry": "2019-01-15",
+        "exit": "2019-04-30",
+        "entry_spread": -8.86,
+        "entry_front": -19.36,
+        "pnl": 10.53,
+        "front_move": 21.13
+      },
+      {
+        "year": 2020,
+        "contract": "RBK20",
+        "entry": "2020-01-15",
+        "exit": "2020-04-30",
+        "entry_spread": -1.47,
+        "entry_front": -10.12,
+        "pnl": -0.06,
+        "front_move": 8.69
+      },
+      {
+        "year": 2021,
+        "contract": "RBK21",
+        "entry": "2021-01-15",
+        "exit": "2021-04-30",
+        "entry_spread": 2.1,
+        "entry_front": -2.73,
+        "pnl": 4.06,
+        "front_move": 8.99
+      },
+      {
+        "year": 2022,
+        "contract": "RBK22",
+        "entry": "2022-01-18",
+        "exit": "2022-04-29",
+        "entry_spread": 1.39,
+        "entry_front": -10.16,
+        "pnl": -56.51,
+        "front_move": -44.86
+      },
+      {
+        "year": 2023,
+        "contract": "RBK23",
+        "entry": "2023-01-17",
+        "exit": "2023-04-28",
+        "entry_spread": -10.75,
+        "entry_front": -29.65,
+        "pnl": 19.01,
+        "front_move": 38.01
+      }
+    ]
+  },
+  "primary": [
+    "autumn_nov_aug1",
+    "spring_may_jan1"
+  ],
+  "notes": "USD/bbl per spread (1 RB lot vs 1 HO lot = 42,000 gal each: x1000 for USD); P&L net of 0.1 USD/bbl; HO is No. 2 heating oil before the 2013 ULSD respecification"
+}

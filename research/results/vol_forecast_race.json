@@ -1,0 +1,230 @@
+{
+  "full": {
+    "n": 3944,
+    "start": "2010-09-01",
+    "end": "2026-11-23",
+    "rw": {
+      "rmse_log": 0.3729,
+      "oos_r2_vs_har": -0.1629,
+      "dm_vs_har": {
+        "n": 3944,
+        "mean_d": 0.0195,
+        "t": 2.7422,
+        "p": 0.0061
+      }
+    },
+    "ovx_raw": {
+      "rmse_log": 0.3261,
+      "oos_r2_vs_har": 0.1109,
+      "dm_vs_har": {
+        "n": 3944,
+        "mean_d": -0.0133,
+        "t": -1.4604,
+        "p": 0.1442
+      }
+    },
+    "har": {
+      "rmse_log": 0.3458,
+      "oos_r2_vs_har": 0.0,
+      "dm_vs_har": {
+        "n": 3944,
+        "mean_d": 0.0,
+        "t": NaN,
+        "p": NaN
+      }
+    },
+    "ovx": {
+      "rmse_log": 0.2968,
+      "oos_r2_vs_har": 0.2635,
+      "dm_vs_har": {
+        "n": 3944,
+        "mean_d": -0.0315,
+        "t": -4.8693,
+        "p": 0.0
+      }
+    },
+    "har_ovx": {
+      "rmse_log": 0.2951,
+      "oos_r2_vs_har": 0.2715,
+      "dm_vs_har": {
+        "n": 3944,
+        "mean_d": -0.0325,
+        "t": -4.7626,
+        "p": 0.0
+      }
+    }
+  },
+  "2010-01..2014-06": {
+    "n": 961,
+    "start": "2010-09-01",
+    "end": "2014-06-30",
+    "rw": {
+      "rmse_log": 0.3135,
+      "oos_r2_vs_har": -0.1782,
+      "dm_vs_har": {
+        "n": 961,
+        "mean_d": 0.0149,
+        "t": 1.5892,
+        "p": 0.112
+      }
+    },
+    "ovx_raw": {
+      "rmse_log": 0.353,
+      "oos_r2_vs_har": -0.4942,
+      "dm_vs_har": {
+        "n": 961,
+        "mean_d": 0.0412,
+        "t": 3.3774,
+        "p": 0.0007
+      }
+    },
+    "har": {
+      "rmse_log": 0.2888,
+      "oos_r2_vs_har": 0.0,
+      "dm_vs_har": {
+        "n": 961,
+        "mean_d": 0.0,
+        "t": NaN,
+        "p": NaN
+      }
+    },
+    "ovx": {
+      "rmse_log": 0.2694,
+      "oos_r2_vs_har": 0.1301,
+      "dm_vs_har": {
+        "n": 961,
+        "mean_d": -0.0109,
+        "t": -1.3927,
+        "p": 0.1637
+      }
+    },
+    "har_ovx": {
+      "rmse_log": 0.273,
+      "oos_r2_vs_har": 0.1064,
+      "dm_vs_har": {
+        "n": 961,
+        "mean_d": -0.0089,
+        "t": -1.3693,
+        "p": 0.1709
+      }
+    }
+  },
+  "2014-07..2020-12": {
+    "n": 1628,
+    "start": "2014-07-01",
+    "end": "2020-12-31",
+    "rw": {
+      "rmse_log": 0.4206,
+      "oos_r2_vs_har": -0.1128,
+      "dm_vs_har": {
+        "n": 1628,
+        "mean_d": 0.0179,
+        "t": 1.1673,
+        "p": 0.2431
+      }
+    },
+    "ovx_raw": {
+      "rmse_log": 0.3207,
+      "oos_r2_vs_har": 0.353,
+      "dm_vs_har": {
+        "n": 1628,
+        "mean_d": -0.0561,
+        "t": -3.6308,
+        "p": 0.0003
+      }
+    },
+    "har": {
+      "rmse_log": 0.3987,
+      "oos_r2_vs_har": 0.0,
+      "dm_vs_har": {
+        "n": 1628,
+        "mean_d": 0.0,
+        "t": NaN,
+        "p": NaN
+      }
+    },
+    "ovx": {
+      "rmse_log": 0.3311,
+      "oos_r2_vs_har": 0.3102,
+      "dm_vs_har": {
+        "n": 1628,
+        "mean_d": -0.0493,
+        "t": -3.9982,
+        "p": 0.0001
+      }
+    },
+    "har_ovx": {
+      "rmse_log": 0.3236,
+      "oos_r2_vs_har": 0.3412,
+      "dm_vs_har": {
+        "n": 1628,
+        "mean_d": -0.0542,
+        "t": -4.1599,
+        "p": 0.0
+      }
+    }
+  },
+  "2021-01..2026-12": {
+    "n": 1355,
+    "start": "2021-01-04",
+    "end": "2026-11-23",
+    "rw": {
+      "rmse_log": 0.35,
+      "oos_r2_vs_har": -0.2515,
+      "dm_vs_har": {
+        "n": 1355,
+        "mean_d": 0.0246,
+        "t": 3.7783,
+        "p": 0.0002
+      }
+    },
+    "ovx_raw": {
+      "rmse_log": 0.3122,
+      "oos_r2_vs_har": 0.0041,
+      "dm_vs_har": {
+        "n": 1355,
+        "mean_d": -0.0004,
+        "t": -0.0278,
+        "p": 0.9778
+      }
+    },
+    "har": {
+      "rmse_log": 0.3129,
+      "oos_r2_vs_har": 0.0,
+      "dm_vs_har": {
+        "n": 1355,
+        "mean_d": 0.0,
+        "t": NaN,
+        "p": NaN
+      }
+    },
+    "ovx": {
+      "rmse_log": 0.2704,
+      "oos_r2_vs_har": 0.2528,
+      "dm_vs_har": {
+        "n": 1355,
+        "mean_d": -0.0247,
+        "t": -2.5743,
+        "p": 0.01
+      }
+    },
+    "har_ovx": {
+      "rmse_log": 0.2736,
+      "oos_r2_vs_har": 0.2354,
+      "dm_vs_har": {
+        "n": 1355,
+        "mean_d": -0.023,
+        "t": -2.1921,
+        "p": 0.0284
+      }
+    }
+  },
+  "har_ovx_full_sample_beta": {
+    "const": -0.128,
+    "lrv5": -0.015,
+    "lrv22": 0.105,
+    "lrv66": -0.228,
+    "lovx": 1.161
+  },
+  "notes": "log annualised vol; OVX = USO 30d implied (FRED OVXCLS); RV from roll-clean front CL; expanding window from 750 days, refit every 21 days, training targets observed by t"
+}
