@@ -212,6 +212,7 @@ export function Monitor() {
           <div className="panel-h"><span className="title">Volatility watch</span><span className="spacer" />{vol.loading && <span className="spin" />}<span style={{ textTransform: "none" }}>front month · annualised %</span></div>
           {vol.error && <div className="err">{vol.error}</div>}
           <VolTable rows={vol.data?.products ?? []} />
+          <VolSays rows={vol.data?.products ?? []} />
         </section>
         <section className="panel">
           <div className="panel-h"><span className="title">Curve structure</span><span className="spacer" />{curve.loading && <span className="spin" />}<span style={{ textTransform: "none" }}>{curve.data ? `snapshot ${curve.data.asof}` : "per-contract settles"}</span></div>
@@ -258,6 +259,7 @@ export function Monitor() {
               <span className="dim" style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: "0.05em" }}>{m.family}</span>
             </div>
             <div style={{ fontWeight: 600, fontSize: 13, marginTop: 6 }}>{m.name}</div>
+            <div className="says">{m.says}</div>
             <div style={{ marginTop: 6, color: "var(--text)", lineHeight: 1.5 }}>{m.question}</div>
             <div className="muted" style={{ marginTop: 6, lineHeight: 1.5 }}>{m.desk}</div>
             {m.reading && <div style={{ marginTop: 6, fontSize: 11, color: "var(--accent)" }}>→ {m.reading}</div>}
@@ -286,6 +288,21 @@ function StatusBadge({ s }: { s: Status }) {
 }
 
 // ---------------------------------------------------------------- tables
+
+function VolSays({ rows }: { rows: VolRow[] }) {
+  const lines: string[] = [];
+  const cl = rows.find((r) => r.ovx && num(r.ovx.forecast_21d) && num(r.ovx.ovx));
+  if (cl?.ovx) {
+    const f = cl.ovx.forecast_21d as number, o = cl.ovx.ovx as number;
+    lines.push(`WTI: expect about ${volPct(f)}% realized vol over the next month; options (OVX ${volPct(o)}%) price ${volPct(Math.abs(o - f))} vol points ${o >= f ? "more" : "less"} than that.`);
+  }
+  const hot = rows.filter((r) => num(r.rv_pct) && (r.rv_pct as number) >= 80).map((r) => r.symbol);
+  const calm = rows.filter((r) => num(r.rv_pct) && (r.rv_pct as number) <= 20).map((r) => r.symbol);
+  if (hot.length) lines.push(`Vol is high against the last 3 years on ${hot.join(", ")}: size down.`);
+  if (calm.length) lines.push(`Vol is low against the last 3 years on ${calm.join(", ")}.`);
+  if (!lines.length) return null;
+  return <div className="interp" style={{ padding: "0 10px 8px" }}>{lines.map((l) => <p key={l}>{l}</p>)}</div>;
+}
 
 function VolTable({ rows }: { rows: VolRow[] }) {
   return (

@@ -286,6 +286,13 @@ export function Models({ product, setProduct }: { product: string; setProduct: (
   );
 }
 
+function curveSays(c: NonNullable<ModelsOut["curve"]>): string {
+  const lr = c.long_run;
+  const head = lr == null ? "The curve is too flat to imply a long-run price." :
+    `The curve implies a long-run price of ${lr.toFixed(2)}, ${lr < c.spot ? "below" : "above"} today's ${c.spot.toFixed(2)} (${lr < c.spot ? "backwardation" : "contango"}), closing half the gap in ${c.half_life_years.toFixed(1)} years.`;
+  return head + (c.rmse_pct > 3 ? " The fit is poor: the curve has kinks the model does not capture." : "");
+}
+
 function CurvePanel({ d }: { d: ModelsOut }) {
   const c = d.curve;
   return (
@@ -306,6 +313,7 @@ function CurvePanel({ d }: { d: ModelsOut }) {
           <div className="kpi"><div className="k">fit error</div><div className="v" style={{ color: c.rmse_pct > 3 ? "var(--warn)" : undefined }}>{c.rmse_pct.toFixed(2)}%</div><div className="s">{c.rmse_pct > 3 ? "poor fit: curve has kinks" : "rms of log prices"}</div></div>
         </div>
       </div> : <div className="empty">No per-contract curve for this product</div>}
+      {c && <div className="interp" style={{ padding: "0 10px 8px", marginTop: 4 }}><p>{curveSays(c)}</p></div>}
     </section>
   );
 }

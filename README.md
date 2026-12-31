@@ -37,7 +37,7 @@ The trading UI (`web/`, React + TypeScript, served by the FastAPI app in `energy
   structure templates, an editable leg blotter with money greeks, a risk panel, and tabs for payoff (expiry / T+mid /
   today), spot × vol scenario matrix by horizon, greeks vs spot, smile with legs marked, backtest and the AI analyst.
 - **Curves**: forward curves, ATM vol term structure, contract table, front-month candles.
-- **Monitor**: cracks and spreads with z-scores, seasonal z, half-life and flags. Models that failed the walk-forward audit are listed in `docs/MODEL_AUDIT.md`, not on screen.
+- **Monitor**: cracks and spreads with z-scores, seasonal z, half-life and flags. What each model tells you: `docs/MODELS.md`. Models that failed the walk-forward audit are listed in `docs/MODEL_AUDIT.md`, not on screen.
 - **News**: energy headlines from RSS and GDELT. **Data**: snapshot notes, method and limits, keyboard shortcuts.
 
 Front-end development: `energylab ui --no-browser` in one terminal, `cd web && npm run dev` in another (Vite proxies
