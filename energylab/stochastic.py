@@ -4,8 +4,9 @@ Models (daily data, annualised outputs):
 
 * GBM / Black-76 dynamics: constant volatility lognormal returns. The benchmark every option desk quotes in.
 * Student-t returns: fat tails without dynamics.
-* Mean-reverting log price (Schwartz 1997, model 1): d ln S = kappa (theta - ln S) dt + sigma dW, estimated as
-  an AR(1) on log prices. Commodity prices revert because high prices bring supply and cut demand.
+* Mean-reverting log price (Schwartz 1997, model 1) estimated as an AR(1) on log prices (``fit_ou_log``): kept for
+  research only. In research/model_audit.py its 21-day price forecast lost to a random walk on all five products,
+  so it is no longer shown or simulated. The curve-implied version (``fit_schwartz_curve``) stays.
 * Merton (1976) jump-diffusion: diffusion plus Poisson jumps with normal sizes, by maximum likelihood on the
   mixture density. Gas and power show jumps (weather, outages) that a diffusion cannot.
 * GARCH(1,1) (Bollerslev 1986): volatility clustering and mean-reverting variance, by maximum likelihood.
@@ -331,14 +332,14 @@ def fit_schwartz_curve(T: list[float], F: list[float], phase: list[float] | None
 
 # ---------------------------------------------------------------- simulation
 
-MODELS = ("gbm", "ou", "merton", "garch_fhs", "bootstrap")
+MODELS = ("gbm", "merton", "garch_fhs", "bootstrap")
 
 
 def simulate(model: str, s0: float, horizon: int, fits: dict, r: pd.Series, n_paths: int = 4000,
              seed: int = 7, levels: list[float] | None = None, drift: bool = False) -> dict:
     """Simulate ``n_paths`` daily paths over ``horizon`` trading days. ``fits`` holds the outputs of the
-    fit_* functions (keys gbm, ou, merton, garch). With ``drift=False`` log-returns are compensated so the
-    simulated price is a martingale (except ``ou``, whose reversion towards theta is the model)."""
+    fit_* functions (keys gbm, merton, garch). With ``drift=False`` log-returns are compensated so the
+    simulated price is a martingale."""
     rng = np.random.default_rng(seed)
     n, H = n_paths, horizon
     lr = np.zeros((n, H))
@@ -346,18 +347,6 @@ def simulate(model: str, s0: float, horizon: int, fits: dict, r: pd.Series, n_pa
         sd = fits["gbm"]["sigma"] / math.sqrt(DAYS)
         mu = fits["gbm"]["mu"] / DAYS if drift else -0.5 * sd ** 2
         lr = mu + sd * rng.standard_normal((n, H))
-    elif model == "ou":
-        ou = fits["ou"]
-        if ou.get("kappa") is None:
-            raise ValueError("no mean reversion detected in this window; use another model")
-        k, th, sg = ou["kappa"] / DAYS, math.log(ou["theta"]), ou["sigma"] / math.sqrt(DAYS)
-        b = math.exp(-k)
-        sd = sg * math.sqrt((1 - b * b) / (2 * k))
-        x = np.full(n, math.log(s0))
-        for t in range(H):
-            nx = th + (x - th) * b + sd * rng.standard_normal(n)
-            lr[:, t] = nx - x
-            x = nx
     elif model == "merton":
         d = fits["merton"]["daily"]
         cnt = rng.poisson(d["lambda"], (n, H))
@@ -492,7 +481,7 @@ def analyse(px: pd.Series, symbol: str | None = None) -> dict:
     """Fit every model to one price series and rank the return distributions by AIC."""
     r = clean_returns(px, symbol)
     r10 = r.tail(2520)
-    fits = {"gbm": fit_gbm(r10), "t": fit_student_t(r10), "ou": fit_ou_log(px), "merton": fit_merton(r10),
+    fits = {"gbm": fit_gbm(r10), "t": fit_student_t(r10), "merton": fit_merton(r10),
             "garch": fit_garch(r10)}
     try:
         fits["markov"] = fit_markov(r10)

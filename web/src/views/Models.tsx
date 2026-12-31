@@ -10,7 +10,6 @@ import { TimeChart, type TPane } from "../components/TimeChart";
 const PRODUCTS = ["CL", "BZ", "HO", "RB", "NG", "TTF"];
 const SIM_MODELS: { id: string; label: string; note: string }[] = [
   { id: "gbm", label: "GBM", note: "constant vol, lognormal (Black-76 world)" },
-  { id: "ou", label: "Mean-reverting", note: "OU on log price towards the 3y level" },
   { id: "merton", label: "Jump-diffusion", note: "Merton: diffusion + Poisson jumps" },
   { id: "garch_fhs", label: "GARCH-FHS", note: "GARCH vol from today + bootstrapped shocks" },
   { id: "bootstrap", label: "Bootstrap", note: "5-day blocks of historical returns" },
@@ -118,7 +117,6 @@ export function Models({ product, setProduct }: { product: string; setProduct: (
             <div className="sumcell"><div className="mono" style={{ fontSize: 18 }}>{volPct(d.garch.long_run_vol)}</div><div className="dim kk">long-run vol</div></div>
             <div className="sumcell"><div className="mono" style={{ fontSize: 18 }}>{pc(d.merton.jump_share, 0)}</div><div className="dim kk">variance from jumps</div></div>
             <div className="sumcell"><div className="mono" style={{ fontSize: 18, color: num(d.markov.p_stressed) && d.markov.p_stressed > 0.5 ? "var(--warn)" : undefined }}>{pc(d.markov.p_stressed, 0)}</div><div className="dim kk">P(stressed regime)</div></div>
-            <div className="sumcell"><div className="mono" style={{ fontSize: 18 }}>{num(d.ou.half_life) ? `${d.ou.half_life.toFixed(0)}d` : "—"}</div><div className="dim kk">price half-life (3y)</div></div>
           </>}
           {m.loading && <span className="spin" />}
         </div>
@@ -163,11 +161,6 @@ export function Models({ product, setProduct }: { product: string; setProduct: (
           <Card title="Student-t returns" tag="fat tails" refText="Praetz (1972); Blattberg & Gonedes (1974)">
             <P k="degrees of freedom ν" v={fixed(d.t.nu, 2)} /><P k="excess kurtosis" v={fixed(d.t.kurtosis, 1)} /><P k="skew" v={fixed(d.t.skew, 2, true)} />
             <Say>{num(d.t.nu) && d.t.nu < 5 ? `ν ≈ ${d.t.nu.toFixed(1)}: tails far heavier than normal; a 4σ day is common, not rare.` : "Moderately heavy tails."}</Say>
-          </Card>
-          <Card title="Mean-reverting price" tag="Schwartz 1" refText="Schwartz (1997) model 1; Ornstein-Uhlenbeck on ln S">
-            <P k="speed κ" v={num(d.ou.kappa) ? `${d.ou.kappa.toFixed(2)} /yr` : "none"} /><P k="half-life" v={num(d.ou.half_life) ? `${d.ou.half_life.toFixed(0)} trading days` : "—"} />
-            <P k="level θ" v={fixed(d.ou.theta, 2)} /><P k="vol σ" v={volPct(d.ou.sigma)} />
-            <Say>{num(d.ou.theta) ? `Over 3 years the price has pulled towards ${fixed(d.ou.theta, 2)}; today it is ${pc(d.ou.last / d.ou.theta - 1, 0)} ${d.ou.last > d.ou.theta ? "above" : "below"}. Estimates of κ are biased up in short samples: treat the half-life as a lower bound.` : "No mean reversion detected in the 3-year window."}</Say>
           </Card>
           <Card title="Merton jump-diffusion" tag="jumps" refText="Merton (1976); Clewlow & Strickland (2000)">
             <P k="diffusion vol" v={volPct(d.merton.sigma)} /><P k="jumps / year" v={fixed(d.merton.lambda, 1)} />
@@ -230,7 +223,7 @@ export function Models({ product, setProduct }: { product: string; setProduct: (
           </section>
         </div>
         <section className="panel">
-          <div className="panel-h"><span className="title">Model risk</span><span className="spacer" /><span style={{ textTransform: "none" }}>same horizon, same levels, five models · P(end beyond) / P(touch before horizon)</span></div>
+          <div className="panel-h"><span className="title">Model risk</span><span className="spacer" /><span style={{ textTransform: "none" }}>same horizon, same levels, four models · P(end beyond) / P(touch before horizon)</span></div>
           <div style={{ overflowX: "auto" }}>
             <table className="grid">
               <thead><tr><th>Model</th><th className="num">5%</th><th className="num">median</th><th className="num">95%</th><th className="num">VaR 95</th><th className="num">ES 95</th>

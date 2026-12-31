@@ -96,7 +96,8 @@ def test_monitor(client):
     assert {s["name"] for s in m["spreads"]} == {"crack_321", "brent_wti"}
     card = m["spreads"][0]["model"]
     assert card["state"]["level"] in {"extreme", "stretched", "elevated", "normal"}
-    assert {"ou", "vr", "hurst", "regime", "anomaly"} <= set(card)
+    assert {"z_1y", "z_seasonal", "half_life", "rv_pct"} <= set(card)
+    assert not {"ou", "vr", "hurst", "regime", "anomaly"} & set(card)  # retired after the model audit
     d = client.get("/api/monitor/crack_321?years=2").json()
     assert d["series"] and d["z"]
     assert len(d["seasonal"]["doy"]) == 365

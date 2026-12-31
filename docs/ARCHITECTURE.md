@@ -11,7 +11,10 @@ energylab/
   volsurface.py     Flat / parametric / SVI surfaces, smile & skew metrics, ETF-chain proxy     [module A]
   analytics.py      trade valuation, greek aggregation, payoff & scenario grids, breakevens     [module A]
   data/             store (DuckDB/Parquet cache), yahoo, fred, eia, cftc, options, news, snapshot [module B]
-  monitor/          spreads registry, statistics, flags, ML (regimes, anomalies, vol forecast)  [module C]
+  monitor/          spreads registry, statistics, flags, HAR vol forecast (regimes/anomalies kept for research only) [module C]
+  rolled.py         roll-clean futures series (EIA contract 1-4 settlements, Yahoo after 2024-04)
+  volforecast.py    debiased OVX forecast of next-month WTI realized vol
+  evaluation.py     HAC t, OOS R2, Diebold-Mariano, causal walk-forward OLS, Holm
   backtest/         structure replay engine (model-priced options), signal backtests, stats     [module D]
   ai/               Claude trade parser + analyst (tool runner) + tool registry                 [module E]
   mcp_server.py     MCP server exposing the same tools to any MCP client                        [module E]

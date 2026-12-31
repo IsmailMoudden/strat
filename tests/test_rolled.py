@@ -102,3 +102,16 @@ def test_ai_gpr_parse():
 def test_25_delta_strikes():
     from research.short_vol_wings import check_strikes
     check_strikes()
+
+
+def test_implied_index_vol_model():
+    import datetime as dt
+
+    from energylab.backtest import ImpliedIndexVolModel
+
+    ovx = pd.Series([30.0, 40.0], index=pd.to_datetime(["2024-01-02", "2024-01-03"]))
+    m = ImpliedIndexVolModel(ovx, atm_adjust=0.02, skew=0.0, curvature=0.0)
+    assert m.atm(dt.date(2024, 1, 2)) == pytest.approx(0.28)
+    assert m.atm(dt.date(2024, 1, 5)) == pytest.approx(0.38)      # last print carried over a weekend
+    assert np.isnan(m.atm(dt.date(2024, 1, 1)))                     # before the index starts
+    assert np.isnan(m.atm(dt.date(2024, 2, 1)))                     # stale index

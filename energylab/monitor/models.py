@@ -1,8 +1,14 @@
 """Model readouts for the monitor: where each series stands and how it has behaved.
 
 Everything here is causal (fit on data up to the last observation) and descriptive. Nothing is a return
-forecast: an OU "expected path" is what the fitted mean-reversion model implies if the past year's
-dynamics persist, which is exactly the assumption a desk should question.
+forecast.
+
+Retired from the watch cards after research/model_audit.py (walk-forward, 9 roll-adjusted spreads 2017-2026,
+5 products): the OU 20-day projection (out-of-sample R² -9% against a zero forecast, sign right 50% of the time),
+the "mean-reverting / persistent" label from ADF and VR (stretched spreads labelled mean-reverting did not revert),
+the variance ratio and Hurst exponent (continuation after a 10-day move was the same whatever they said), the
+Gaussian-mixture vol regime and the Isolation Forest score (neither improved a next-month vol forecast beyond
+20-day realized vol). The functions stay here for research and for reproducing the audit.
 
 References (for the method, not for any parameter value):
 - Ornstein-Uhlenbeck / AR(1) mean reversion: Schwartz (1997), J. Finance; s-score as in Avellaneda & Lee
@@ -201,65 +207,48 @@ def seasonal_range(s: pd.Series, years: int = 5) -> dict:
     }
 
 
-def classify(z: float | None, z_seas: float | None, adf_p: float | None, hl: float | None,
-             vr: float | None) -> dict:
-    """A plain-language state for a watch card: how far from normal, which side, and whether the past
-    year looks mean-reverting or persistent. Thresholds are conventional (2 sigma, ADF 10%)."""
+def classify(z: float | None, z_seas: float | None) -> dict:
+    """A plain-language state for a watch card: how far from normal and which side. Thresholds are
+    conventional (1.25, 2 and 3 sigma). It says nothing about what happens next: in the audit, stretched spreads
+    neither reverted nor trended reliably."""
     zs = [abs(v) for v in (z, z_seas) if v is not None and np.isfinite(v)]
     m = max(zs) if zs else 0.0
     level = "extreme" if m >= 3 else "stretched" if m >= 2 else "elevated" if m >= 1.25 else "normal"
     ref = z if z is not None and np.isfinite(z) else (z_seas or 0.0)
     side = "rich" if ref > 0 else "cheap"
-    reverting = (adf_p is not None and adf_p < 0.10) or (vr is not None and vr < 0.9)
-    if hl is not None and np.isfinite(hl) and hl > 120:
-        reverting = False
-    behaviour = "mean-reverting" if reverting else "persistent"
-    return {"level": level, "side": side, "behaviour": behaviour, "priority": float(m)}
+    return {"level": level, "side": side, "priority": float(m)}
 
 
 def scorecard(s: pd.Series, z_window: int = 252, seasonal: bool = True, skip=None, level: pd.Series | None = None) -> dict:
-    """All readouts for one spread or price series, computed on its daily history. For a single pair of
-    contracts (a calendar spread) pass a short ``z_window`` and ``seasonal=False``: over a long window
-    its value mostly reflects the time left to expiry, and it has no multi-year seasonal history.
+    """Descriptive readouts for one spread or price series. For a single pair of contracts (a calendar spread)
+    pass a short ``z_window`` and ``seasonal=False``: over a long window its value mostly reflects the time left
+    to expiry, and it has no multi-year seasonal history.
 
-    ``skip`` are the roll days of a continuous futures series. Level readouts (z-scores, percentile, range)
-    use the quoted levels; everything built on daily changes (OU and half-life regressions, variance ratio,
-    Hurst, ADF, realized vol, regime, anomaly) leaves the roll-day changes out, since they are switches of
-    contract rather than market moves.
-
-    ``level`` is the series to use for level readouts when ``s`` is not always the quoted spread (a spread
-    of continuous series whose legs sometimes deliver in different months): the comparable dates only,
-    with ``z_window`` scaled to about one year of them."""
+    ``skip`` are the roll days of a continuous futures series: realized vol and half-life leave their changes
+    out. ``level`` is the series to use for level readouts when ``s`` is not always the quoted spread (a spread
+    of continuous series whose legs sometimes deliver in different months): the comparable dates only, with
+    ``z_window`` scaled to about one year of them."""
     s = s.dropna()
     lv = level.dropna() if level is not None else s
     recent = s.tail(252)
     lrecent = lv[lv.index >= lv.index[-1] - pd.DateOffset(years=1)] if len(lv) else lv
-    moves = stats.spliced(s, skip)
     if level is not None:
         lskip = stats.level_gaps(lv, s.index).union(skip if skip is not None else pd.DatetimeIndex([]))
-        ou = ou_fit(lv, window=z_window, skip=lskip)
+        hl = stats.half_life(lv.tail(z_window), lskip)
     else:
-        lskip = skip
-        ou = ou_fit(s, skip=skip)
-    vr = variance_ratio(moves)
-    adf = stats.adf(moves.tail(252))
+        hl = stats.half_life(recent, skip)
     z = stats.rolling_z(lv, z_window, min_periods=min(60, z_window)).iloc[-1] if len(lv) else np.nan
     zs = stats.seasonal_z(lv).iloc[-1] if seasonal and len(lv) else np.nan
-    hl = stats.half_life(lv.tail(z_window), lskip) if level is not None else stats.half_life(recent, skip)
-    chg = stats.clean_changes(s, skip)
     rv = stats.realized_vol(s, 20, kind="diff", skip=skip)
     rv_pct = stats.percentile_rank(rv.dropna(), 252).iloc[-1] if rv.notna().sum() > 30 else np.nan
-    lo, hi = lrecent.min(), lrecent.max()
     out = {
         "z_1y": z, "z_window": z_window, "z_seasonal": zs,
         "pct_1y": stats.percentile_rank(lv, z_window).iloc[-1] if len(lv) else np.nan,
-        "low_1y": lo, "high_1y": hi, "mean_1y": lrecent.mean(),
-        "half_life": hl, "adf_p": adf["pvalue"], "vr": vr["vr"], "vr_p": vr["pvalue"], "hurst": hurst(moves),
-        "ou": ou, "rv_20": rv.iloc[-1], "rv_pct": rv_pct,
+        "low_1y": lrecent.min(), "high_1y": lrecent.max(), "mean_1y": lrecent.mean(),
+        "half_life": hl, "rv_20": rv.iloc[-1], "rv_pct": rv_pct,
         "roll_days_1y": int(np.isin(recent.index, skip).sum()) if skip is not None else 0,
-        "regime": current_regime(chg), "anomaly": current_anomaly(chg),
     }
-    out["state"] = classify(_f(z), _f(zs), _f(adf["pvalue"]), _f(hl), _f(vr["vr"]))
+    out["state"] = classify(_f(z), _f(zs))
     return out
 
 

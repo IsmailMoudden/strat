@@ -319,10 +319,39 @@ def analyze_trade(body: TradeIn) -> dict:
     }
 
 
+OVX_SYMBOLS = ("CL", "BZ")  # OVX is WTI (USO) implied vol; for Brent it is a close proxy
+
+
+def _ovx() -> pd.Series:
+    from energylab.data import fred
+
+    return cache.get("ovx", lambda: fred.series("OVXCLS", start="2007-01-01"))
+
+
+def _ovx_forecast() -> dict | None:
+    """Debiased OVX forecast of next-month WTI realized vol (energylab.volforecast), latest row and summary."""
+    from energylab.volforecast import ovx_forecast
+
+    def build() -> dict | None:
+        try:
+            f = ovx_forecast()
+        except Exception:  # noqa: BLE001 - FRED or EIA unavailable: the vol table still works without it
+            log.warning("OVX forecast unavailable", exc_info=True)
+            return None
+        last = f.dropna(subset=["forecast"]).iloc[-1]
+        return {"ovx": _num(last["ovx"]), "forecast_21d": _num(last["forecast"]), "har_21d": _num(last["har"]),
+                "date": f.dropna(subset=["forecast"]).index[-1].strftime("%Y-%m-%d"),
+                "summary": _clean(f.attrs["summary"])}
+
+    return cache.get("ovx_forecast", build)
+
+
 class BacktestIn(TradeIn):
     years: int = Field(default=10, ge=1, le=20)
     hold_days: int = Field(default=0, ge=0, le=365)
     iv_rv_ratio: float = Field(default=1.10, gt=0.2, lt=5)
+    vol_source: Literal["realized", "ovx"] = "realized"
+    ovx_adjust: float = Field(default=0.0, ge=0, le=0.2)
     cost_per_lot: float = Field(default=0.0, ge=0)
     entry_every: Literal["M", "W"] = "M"
 
@@ -338,7 +367,12 @@ def _describe_template(t) -> str:
 
 @app.post("/api/trade/backtest")
 def backtest(body: BacktestIn) -> dict:
-    from energylab.backtest import RealizedVolModel, StructureTemplate, backtest_structure
+    from energylab.backtest import (
+        ImpliedIndexVolModel,
+        RealizedVolModel,
+        StructureTemplate,
+        backtest_structure,
+    )
 
     trade = _trade(body)
     snap = _snapshot()
@@ -348,7 +382,13 @@ def backtest(body: BacktestIn) -> dict:
         raise HTTPException(422, str(e)) from e
     px = _front(trade.legs[0].symbol)["close"].dropna()
     start = px.index[-1] - pd.DateOffset(years=body.years)
-    res = backtest_structure(template, px, RealizedVolModel(px, iv_rv_ratio=body.iv_rv_ratio),
+    if body.vol_source == "ovx":
+        if template.symbol not in OVX_SYMBOLS:
+            raise HTTPException(422, f"OVX is a crude-oil vol index; use the realized-vol proxy for {template.symbol}")
+        vol_model = ImpliedIndexVolModel(_ovx(), atm_adjust=body.ovx_adjust)
+    else:
+        vol_model = RealizedVolModel(px, iv_rv_ratio=body.iv_rv_ratio)
+    res = backtest_structure(template, px, vol_model,
                              entry_every=body.entry_every, hold_days=body.hold_days or None,
                              cost_per_lot=body.cost_per_lot, start=start)
     trades = res.trades.copy()
@@ -588,7 +628,7 @@ def _flags(sp: pd.DataFrame, skips: dict, levels: dict) -> list:
 
 
 def _vol_watch() -> list[dict]:
-    from energylab.monitor import ml, models, stats
+    from energylab.monitor import ml, stats
 
     out = []
     for sym in DEFAULT_SYMBOLS:
@@ -600,9 +640,7 @@ def _vol_watch() -> list[dict]:
             continue
         rv = stats.realized_vol(px, 20)
         rv60 = stats.realized_vol(px, 60)
-        lr = np.log(px.where(px > 0)).diff()
         hf = ml.har_forecast(px.tail(1500))
-        reg = models.current_regime(lr)
         out.append({
             "symbol": sym, "name": PRODUCTS[sym].name, "last": float(px.iloc[-1]),
             "rv_20": _num(rv.iloc[-1]), "rv_60": _num(rv60.iloc[-1]),
@@ -610,7 +648,8 @@ def _vol_watch() -> list[dict]:
             "rv_med_3y": _num(rv.tail(756).median()),
             "har_5d": _num(hf["har_vol"].iloc[-1]) if len(hf) else None,
             "har_skill": _clean(hf.attrs.get("summary", {}).get("models")) if len(hf) else None,
-            "regime": reg, "spark": _series(rv.dropna().tail(250), 4),
+            "spark": _series(rv.dropna().tail(250), 4),
+            "ovx": _ovx_forecast() if sym == "CL" else None,
         })
     return out
 
@@ -679,44 +718,12 @@ def monitor_detail(name: str, years: int = 5) -> dict:
         "mean": _series(cut(mean), 4), "upper": _series(cut(mean + 2 * std), 4), "lower": _series(cut(mean - 2 * std), 4),
         "z": _series(cut(stats.rolling_z(lv, zw, min_periods=min(60, zw))), 3), "z_window": zw,
         "z_seasonal": [] if cal else _series(cut(stats.seasonal_z(lv)), 3),
-        "adf": _clean(stats.adf(stats.spliced(s, skip).tail(252))),
         "half_life": _num(stats.half_life(lv.tail(win), _level_skip(lv, s, skip))),
         "seasonal": _clean(models.seasonal_range(lv)),
-        "ou_path": _clean(models.ou_path(lv, window=win, skip=_level_skip(lv, s, skip))), "kalman": kal,
+        "kalman": kal,
         "roll_days": [d.strftime("%Y-%m-%d") for d in (skip if skip is not None else []) if d >= start],
         "model": cache.get("scorecards", _scorecards).get(name),
     }
-
-
-@app.get("/api/monitor/{name}/ml")
-def monitor_ml(name: str, years: int = 5) -> dict:
-    from energylab.monitor import ml
-
-    sp = _spreads()
-    if name in sp:
-        from energylab.monitor import stats
-
-        s = sp[name].dropna()
-        rets = stats.clean_changes(s, _skips().get(name))  # roll-day changes are contract switches
-    elif name.upper() in PRODUCTS:
-        s = _front(name.upper())["close"].dropna()
-        rets = np.log(s.where(s > 0)).diff()
-    else:
-        raise HTTPException(404, f"unknown series {name}")
-    start = s.index[-1] - pd.DateOffset(years=years)
-    rg = ml.regimes(rets.dropna())
-    feats = pd.DataFrame({"ret": rets, "absret": rets.abs(), "vol20": rets.rolling(20).std()}).dropna()
-    an = ml.anomalies(feats)
-    label = rg.iloc[:, 0].reindex(s.index)
-    keep = s.index >= start
-    regime = [[d.strftime("%Y-%m-%d"), None if pd.isna(v) else int(v)] for d, v in zip(s.index[keep], label[keep], strict=True)]
-    out = {"name": name, "series": _series(s[keep], 4), "regime": regime,
-           "anomaly": _series(an[an.index >= start], 4), "har": None}
-    if name.upper() in PRODUCTS:
-        hf = ml.har_forecast(s)
-        out["har"] = {"summary": _clean(hf.attrs.get("summary", {})),
-                      "forecast": {c: _series(hf[c][hf.index >= start], 4) for c in hf.columns if c.endswith("_vol")}}
-    return out
 
 
 # ---------------------------------------------------------------- stochastic models
@@ -761,7 +768,7 @@ def _models(symbol: str) -> dict:
     return _clean({
         "symbol": symbol, "name": PRODUCTS[symbol].name, "unit": PRODUCTS[symbol].unit,
         "last": float(px.iloc[-1]), "date": px.index[-1].strftime("%Y-%m-%d"), "n": a["n"], "start": a["start"],
-        "ranking": a["ranking"], "gbm": f["gbm"], "t": f["t"], "ou": f["ou"],
+        "ranking": a["ranking"], "gbm": f["gbm"], "t": f["t"],
         "merton": {k: v for k, v in f["merton"].items() if k != "daily"},
         "garch": {**{k: v for k, v in g.items() if k not in ("cond_vol", "std_resid")},
                   "cond_vol": _series(cut(g["cond_vol"]), 4)},

@@ -139,3 +139,23 @@ Au plus un événement tous les 21 jours. On compte 127 événements entre 1983 
    obtenir la CVOL CME, pour mesurer l'écart entre l'OVX et la vol ATM.
 3. Volume de news via les ngrams GDELT. Le test AI-GPR est fait (4) et son résultat est nul.
 4. Priorité moyenne : carry, pente de courbe et COT sur séries rollées (fiches 01-f1, f2, f7). Le socle est prêt.
+
+## Audit des modèles de la plateforme (`research/model_audit.py`, 2026-12-31)
+**Méthode** : walk-forward, chaque modèle étant ajusté comme la plateforme l'ajuste. Seuls les modèles qui
+annoncent quelque chose sur le futur sont testés. Les lectures descriptives sont gardées sans test : z-scores,
+fourchette saisonnière, ajustements de distribution, Monte Carlo, Kalman, courbe Schwartz.
+
+| Modèle | Ce qu'il annonçait | Résultat hors échantillon | Décision |
+|---|---|---|---|
+| Projection OU à 20 jours (spreads) | où va le spread | R² −9 % contre une prévision nulle, bon signe 50 % du temps, négatif sur les 9 spreads | **retiré** |
+| Label « mean-reverting » (ADF, VR) | les spreads étirés vont revenir | ceux étiquetés « mean-reverting » : −0,05 écart-type (t −0,3) ; ceux étiquetés « persistent » continuent (−0,25, t −2) | **retiré**, avec le flag associé |
+| Variance ratio, Hurst | faut-il fader ou suivre | continuation d'environ +0,08 écart-type quelle que soit la valeur | **retirés** |
+| Régimes de vol GMM | état de stress, utile pour la vol | R² de −1 à −3 % face à la RV20 seule, sur les 5 produits | **retiré** |
+| Isolation Forest | journées anormales | R² de −1 à −9 % face à la RV20 seule | **retiré** |
+| AR(1) sur log prix (Schwartz historique) | retour du prix vers un niveau | R² de −4 à −7 % face à une marche aléatoire, sur les 5 produits | **retiré**, ainsi que le modèle Monte Carlo « mean-reverting » |
+| Markov switching | probabilité de régime | 33 points seulement sur CL, R² +0,33 mais non significatif (DM t −0,6) | gardé comme description, signalé « non validé » |
+
+- **Ajouté** : prévision OVX débiaisée (Monitor, colonne « OVX → RV 21d ») et OVX comme vol implicite dans les
+  backtests CL/BZ, avec un ajustement en points pour l'écart entre l'OVX et la vol ATM.
+- **Piste pour les agents analystes** : sur ces spreads, un mouvement de 10 jours tend à se prolonger les 10 jours
+  suivants (+0,08 écart-type, t d'environ 2,5 à 3). C'est un momentum de court terme, à tester proprement avec coûts.

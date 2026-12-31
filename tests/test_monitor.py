@@ -94,7 +94,8 @@ def test_flags_fire_on_spike_not_on_white_noise():
     spiked.iloc[-1] = 30.0
     flags = m.scan(spiked.to_frame("crack_321"))
     by_metric = {f.metric: f for f in flags}
-    assert {"rolling_z", "seasonal_z", "percentile", "daily_move", "half_life"} <= set(by_metric)
+    assert {"rolling_z", "seasonal_z", "percentile", "daily_move"} <= set(by_metric)
+    assert "half_life" not in by_metric  # the "has been mean-reverting" flag was retired
     assert by_metric["rolling_z"].severity == "alert"
     assert flags[0].severity == "alert"
     assert "3-2-1 crack" in by_metric["rolling_z"].message

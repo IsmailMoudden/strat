@@ -29,9 +29,6 @@ DEFAULT_CONFIG: dict[str, float] = {
     "vol_ratio": 1.5,
     "move_window": 252,
     "move_sigma": 4.0,
-    "mr_window": 252,
-    "half_life_max": 30.0,
-    "adf_pvalue": 0.05,
 }
 
 _SEVERITY_ORDER = {"alert": 0, "warn": 1, "info": 2}
@@ -114,16 +111,6 @@ def _scan_one(name: str, s: pd.Series, c: dict[str, float], skip=None, level: pd
                 f"moved {changes.iloc[-1]:+.2f} in one observation, {abs(sigmas):.1f} times the usual daily "
                 "standard deviation (check for a contract roll or bad print).")
 
-    window = int(c["mr_window"])
-    recent = s.tail(window)
-    if len(recent) >= window // 2:
-        hl = stats.half_life(recent, skip)
-        if hl < c["half_life_max"]:
-            p = stats.adf(stats.spliced(s, skip).tail(window))["pvalue"]
-            if p < c["adf_pvalue"]:
-                add("info", "half_life", hl,
-                    f"has been mean-reverting over the last {len(recent)} observations (half-life "
-                    f"{hl:.1f} observations, ADF p={p:.3f}); past behaviour, not a forecast.")
     return found
 
 

@@ -63,12 +63,11 @@ def test_seasonal_range_and_scorecard():
     assert len(seas["min"]) == 365 and len(seas["years"]) >= 4
     assert all(a is None or b is None or a <= b for a, b in zip(seas["min"], seas["max"], strict=True))
     card = models.scorecard(s)
-    assert card["state"]["behaviour"] == "mean-reverting"
-    assert card["regime"]["state"] in (0, 1, 2)
-    assert len(card["anomaly"]) == 5
+    assert card["state"]["level"] in {"extreme", "stretched", "elevated", "normal"}
+    assert 0 < card["half_life"] < 50
 
 
 def test_classify_levels():
-    assert models.classify(3.2, None, 0.01, 5, 0.7)["level"] == "extreme"
-    assert models.classify(-2.1, 0.5, 0.5, 200, 1.1) == {"level": "stretched", "side": "cheap", "behaviour": "persistent", "priority": 2.1}
-    assert models.classify(0.3, 0.2, None, None, None)["level"] == "normal"
+    assert models.classify(3.2, None)["level"] == "extreme"
+    assert models.classify(-2.1, 0.5) == {"level": "stretched", "side": "cheap", "priority": 2.1}
+    assert models.classify(0.3, 0.2)["level"] == "normal"
