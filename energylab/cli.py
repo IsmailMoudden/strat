@@ -52,6 +52,22 @@ def _mcp(args) -> None:
     main()
 
 
+def _desk(args) -> None:
+    from energylab.agents.desk import run_desk
+
+    run = run_desk(args.mode, args.agents or None, args.language)
+    s = run.get("summary") or {}
+    print(f"run {run['run_id']} ({run['status']}): {s.get('headline', '')}")
+    for b in run["briefs"]:
+        print(f"\n[{b['agent']}] {b['headline']}  ({b['stance']})")
+        for sig in b["signals"]:
+            print(f"  {sig['conviction']}/5 {sig['market']}: {sig['direction']} ({sig['horizon']}) - {sig['why']}")
+    for e in run["errors"]:
+        print(f"\n[{e['agent']}] failed: {e['message']}", file=sys.stderr)
+    if run["status"] != "done":
+        sys.exit(1)
+
+
 def _ui(args) -> None:
     import threading
     import webbrowser
@@ -83,6 +99,11 @@ def main(argv=None) -> None:
     a.add_argument("-q", "--question", default=None)
     a.add_argument("-l", "--language", default="English")
     a.set_defaults(fn=_analyze)
+    d = sub.add_parser("desk", help="run the analyst agents and save their briefs (cron / Azure job friendly)")
+    d.add_argument("--mode", choices=["flash", "full"], default="full")
+    d.add_argument("--agents", nargs="*", help="subset for the full desk: vol curve products macro")
+    d.add_argument("-l", "--language", default="Français")
+    d.set_defaults(fn=_desk)
     sub.add_parser("mcp", help="run the MCP server on stdio").set_defaults(fn=_mcp)
     u = sub.add_parser("ui", help="trading UI: API + web front end")
     u.add_argument("--host", default="127.0.0.1", help="bind address (default: this machine only)")

@@ -374,3 +374,42 @@ def trade_summary(trade: Trade, snap: MarketSnapshot, surface: SurfaceArg = None
         "probability_vol": _num(sigma),
         "notes": notes,
     }
+
+
+def payoff_profile(trade: Trade, snap: MarketSnapshot, surface: SurfaceArg = None, summary: dict | None = None,
+                   n: int = 201) -> tuple[dict, dict]:
+    """Payoff curves for charts: P&L at expiry, today (model) and halfway to the first expiry, against the
+    first leg's futures price. The spot axis spans about 2.5 standard deviations to the last expiry, plus the
+    strikes. Returns ``(payoff, ctx)``; ``ctx`` holds the spot shifts, the ladder and the entry offset for
+    callers that build more on the same axis."""
+    import math
+
+    summary = summary or trade_summary(trade, snap, surface)
+    first = trade.legs[0]
+    vol = first.vol or snap.atm_vols.get(first.contract) or 0.35
+    T = max(year_fraction(snap.asof, trade.last_expiry), 7 / 365)
+    w = float(np.clip(2.5 * vol * math.sqrt(T), 0.06, 0.6))
+    F0 = snap.forwards[first.contract]
+    strikes = [leg.strike / snap.forwards[leg.contract] - 1 for leg in trade.legs if leg.strike]
+    shifts = np.unique(np.round(np.concatenate([np.linspace(-w, w, n), [s for s in strikes if abs(s) <= w]]), 10))
+    expiry = payoff_at_expiry(trade, snap, shifts, surface)
+    offset = 0.0
+    if summary["pnl_basis"] == "entry":
+        offset = float((expiry["pnl_vs_entry"] - expiry["pnl_vs_mark"]).iloc[0])
+    ladder = greek_ladder(trade, snap, surface, shifts)
+    days_to_first = max((trade.first_expiry - snap.asof).days, 0)
+    mid_days = days_to_first // 2
+    mid = scenario_grid(trade, snap, surface, shifts, (0,), (mid_days,)) if mid_days > 0 else None
+    payoff = {
+        "underlying": first.contract,
+        "forward": F0,
+        "x": (F0 * (1 + shifts)).round(6).tolist(),
+        "shift": shifts.tolist(),
+        "expiry": expiry["pnl"].round(2).tolist(),
+        "today": (ladder["pnl"] + offset).round(2).tolist(),
+        "mid": None if mid is None else (mid["pnl"] + offset).round(2).tolist(),
+        "mid_days": mid_days,
+        "basis": summary["pnl_basis"],
+        "strikes": sorted({float(leg.strike) for leg in trade.legs if leg.strike and leg.contract == first.contract}),
+    }
+    return payoff, {"shifts": shifts, "w": w, "offset": offset, "ladder": ladder, "days_to_first": days_to_first}

@@ -116,7 +116,7 @@ def test_monitor_vol_and_curve(client):
 
 def test_ai_status(client):
     s = client.get("/api/ai/status").json()
-    assert set(s) == {"available", "model"}
+    assert set(s) == {"available", "model", "provider", "hosting", "web"}
 
 
 def test_models_and_simulation(client):

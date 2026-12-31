@@ -1,8 +1,8 @@
 // The model library shown on the Monitor page: what is live in the lab, what is in the code base, and
-// what can be built next on free data, and what was retired after the walk-forward audit
-// (research/model_audit.py, results in research/results/model_audit.json). References are to the method's original or standard source.
+// what can be built next on free data. Models removed after the walk-forward audit are not listed here:
+// see docs/MODEL_AUDIT.md. References are to the method's original or standard source.
 
-export type Status = "live" | "code" | "next" | "retired";
+export type Status = "live" | "code" | "next";
 
 export interface ModelCard {
   id: string;
@@ -36,60 +36,12 @@ export const MODELS: ModelCard[] = [
     refs: ["Industry convention (EIA, exchange and broker research); seasonality as in Borovkova & Geman (2006)"],
   },
   {
-    id: "ou", family: "Mean reversion", name: "Ornstein-Uhlenbeck fit & s-score", status: "retired",
-    question: "If the past year's mean reversion persists, where does the spread drift and how fast?",
-    desk: "Half-life sizes the holding period of a relative-value trade; the s-score normalises distance by the model's equilibrium dispersion.",
-    reading: "Retired: walk-forward on 9 roll-adjusted spreads 2017-2026, the OU 20-day expected change had an out-of-sample R² of -9% against a zero forecast and the right sign 50% of the time; worse than saying nothing on every spread.",
-    data: "Spread history",
-    refs: ["Schwartz (1997), The stochastic behavior of commodity prices, J. Finance", "Avellaneda & Lee (2010), Statistical arbitrage in the US equities market, Quantitative Finance"],
-  },
-  {
-    id: "adf", family: "Mean reversion", name: "ADF & Engle-Granger cointegration", status: "retired",
-    question: "Is the spread stationary, or does it behave like a random walk that only looks mean-reverting?",
-    desk: "Guards against fading a spread that has re-based (new refinery capacity, export constraints, pipeline changes).",
-    reading: "Retired from the cards: the 'mean-reverting' label built on ADF p < 0.10 or VR < 0.9 did not separate spreads that revert: stretched spreads so labelled moved -0.05 sd towards the mean over 20 days (t -0.3). Still in energylab.monitor.stats for research.",
-    data: "Spread / leg history",
-    refs: ["Dickey & Fuller (1979), JASA", "Engle & Granger (1987), Co-integration and error correction, Econometrica", "Girma & Paulson (1999), Risk arbitrage opportunities in petroleum futures spreads, J. Futures Markets"],
-  },
-  {
-    id: "vr", family: "Mean reversion", name: "Variance ratio & Hurst exponent", status: "retired",
-    question: "Do moves tend to reverse (VR < 1, H < 0.5) or to extend (VR > 1, H > 0.5) over two weeks?",
-    desk: "Tells you whether to fade or follow a move. Robust to heteroskedasticity, which matters in energy.",
-    reading: "Retired: whatever VR(10) or Hurst said, the next 10 days continued the last 10 by about +0.08 sd (VR < 0.9: +0.09, VR > 1.1: +0.08); they did not tell fade from follow.",
-    data: "Spread history (2y)",
-    refs: ["Lo & MacKinlay (1988), Stock market prices do not follow random walks, Rev. Financial Studies", "Hurst (1951), Trans. ASCE"],
-  },
-  {
     id: "kalman", family: "Mean reversion", name: "Kalman dynamic hedge ratio", status: "live",
     question: "Is the fixed 1:1 (or 3:2:1) ratio still the right hedge, or has the relationship drifted?",
     desk: "A drifting beta means the quoted spread carries outright exposure; the innovation z flags breaks the static spread hides.",
     reading: "Detail panel: Kalman beta and innovation z.",
     data: "Leg prices in USD",
     refs: ["Kalman (1960), J. Basic Engineering", "Elliott, van der Hoek & Malcolm (2005), Pairs trading, Quantitative Finance"],
-  },
-  {
-    id: "gmm", family: "Regimes & anomalies", name: "Gaussian-mixture vol regimes", status: "retired",
-    question: "Is the market calm, normal or stressed by the standards of the last three years?",
-    desk: "Same z-score means different things in calm and stressed regimes; regime-aware thresholds cut false alarms.",
-    reading: "Retired: adding the stressed-state probability to 20-day realized vol made next-month vol forecasts worse out of sample on all five products (R² -1% to -3%). Realized vol and its percentile carry the same information.",
-    data: "Daily changes",
-    refs: ["McLachlan & Peel (2000), Finite Mixture Models, Wiley"],
-  },
-  {
-    id: "iforest", family: "Regimes & anomalies", name: "Isolation Forest anomaly score", status: "retired",
-    question: "Does today look unlike the last three years (size of move and vol together)?",
-    desk: "Catches bad prints and roll artefacts as well as genuine shocks; check before acting on any z-score.",
-    reading: "Retired: no out-of-sample information about next-month vol beyond realized vol (R² -1% to -9%); roll artefacts are now handled by removing roll days, so its data-quality role is gone too.",
-    data: "Daily changes",
-    refs: ["Liu, Ting & Zhou (2008), Isolation Forest, IEEE ICDM"],
-  },
-  {
-    id: "markov", family: "Regimes & anomalies", name: "Markov-switching regression", status: "live",
-    question: "What is the probability of switching regime, not just the current one?",
-    desk: "Gives persistence of regimes (expected duration), which GMM ignores.",
-    reading: "Models screen: regime table and filtered probability of the stressed state. Not validated: on CL, 33 walk-forward fits gave an inconclusive result (Diebold-Mariano t -0.6); read regime durations as description.",
-    data: "Daily changes (statsmodels MarkovRegression)",
-    refs: ["Hamilton (1989), A new approach to the economic analysis of nonstationary time series, Econometrica"],
   },
   {
     id: "breaks", family: "Regimes & anomalies", name: "Structural breaks (Bai-Perron, CUSUM)", status: "next",
@@ -148,7 +100,7 @@ export const MODELS: ModelCard[] = [
   {
     id: "schwartz1", family: "Stochastic models", name: "Mean-reverting price (Schwartz model 1)", status: "live",
     question: "What speed of mean reversion and long-run price does today's futures curve imply?",
-    desk: "Fitted to today's curve (with a seasonal term for gas and products): a description of the curve's shape. The historical AR(1) on log prices was retired: its 21-day price forecast lost to a random walk on CL, BZ, HO, RB and NG (out-of-sample R² -4% to -7%).",
+    desk: "Fitted to today's curve (with a seasonal term for gas and products): a description of the curve's shape.",
     reading: "Models screen: curve model panel.",
     data: "Front-month closes and the live futures curve",
     refs: ["Schwartz (1997), The stochastic behavior of commodity prices, J. Finance", "Sørensen (2002), Modeling seasonality in agricultural commodity futures, J. Futures Markets"],

@@ -1,11 +1,11 @@
 // Stochastic models of one product: which return model fits, what each says, Monte Carlo of the price,
-// volatility term structure and forecast race, regime probabilities and the curve model.
+// volatility term structure and forecast race, and the curve model.
 import { useEffect, useMemo, useState } from "react";
 import { api, type ModelsOut, type SimOut } from "../lib/api";
 import { fixed, volPct } from "../lib/format";
 import { useAsync } from "../components/hooks";
 import { XYChart } from "../components/XYChart";
-import { TimeChart, type TPane } from "../components/TimeChart";
+import { TimeChart } from "../components/TimeChart";
 
 const PRODUCTS = ["CL", "BZ", "HO", "RB", "NG", "TTF"];
 const SIM_MODELS: { id: string; label: string; note: string }[] = [
@@ -116,7 +116,6 @@ export function Models({ product, setProduct }: { product: string; setProduct: (
             <div className="sumcell"><div className="mono" style={{ fontSize: 18 }}>{volPct(d.garch.current_vol)}</div><div className="dim kk">GARCH vol now</div></div>
             <div className="sumcell"><div className="mono" style={{ fontSize: 18 }}>{volPct(d.garch.long_run_vol)}</div><div className="dim kk">long-run vol</div></div>
             <div className="sumcell"><div className="mono" style={{ fontSize: 18 }}>{pc(d.merton.jump_share, 0)}</div><div className="dim kk">variance from jumps</div></div>
-            <div className="sumcell"><div className="mono" style={{ fontSize: 18, color: num(d.markov.p_stressed) && d.markov.p_stressed > 0.5 ? "var(--warn)" : undefined }}>{pc(d.markov.p_stressed, 0)}</div><div className="dim kk">P(stressed regime)</div></div>
           </>}
           {m.loading && <span className="spin" />}
         </div>
@@ -148,7 +147,7 @@ export function Models({ product, setProduct }: { product: string; setProduct: (
           </section>
           <section className="panel"><div className="interp">
             <p>ΔAIC above 10 means the data strongly prefer the better model (Burnham &amp; Anderson 2002). The ranking shows what matters for pricing and risk on {sym}:
-              {" "}{d.ranking[0].key === "garch" ? "volatility clustering dominates, so a constant-vol model misprices both quiet and stressed periods." : d.ranking[0].key === "markov" ? "returns switch between distinct calm and stressed regimes." : "fat tails matter more than vol dynamics."}</p>
+              {" "}{d.ranking[0].key === "garch" ? "volatility clustering dominates, so a constant-vol model misprices both quiet and stressed periods." : "fat tails matter more than vol dynamics."}</p>
             <p>The normal model is last by a wide margin: Black-76 with one flat vol understates both the tails and the time variation of risk. That is why desks quote a smile and re-mark vol daily.</p>
           </div></section>
         </div>
@@ -171,14 +170,6 @@ export function Models({ product, setProduct }: { product: string; setProduct: (
             <P k="α (shock)" v={fixed(d.garch.alpha, 3)} /><P k="β (memory)" v={fixed(d.garch.beta, 3)} />
             <P k="persistence α+β" v={fixed(d.garch.persistence, 3)} /><P k="shock half-life" v={num(d.garch.half_life) ? `${d.garch.half_life.toFixed(0)}d` : "—"} />
             <Say>Vol is {volPct(d.garch.current_vol)} now against {volPct(d.garch.long_run_vol)} long-run; half of any gap closes in about {num(d.garch.half_life) ? d.garch.half_life.toFixed(0) : "—"} trading days. {d.garch.current_vol < d.garch.long_run_vol ? "Short-dated vol is low against its own history." : "Short-dated vol is above its long-run level."}</Say>
-          </Card>
-          <Card title="Markov switching" tag="regimes" refText="Hamilton (1989); filtered probabilities">
-            {d.markov.regimes ? <>
-              <P k="calm vol / duration" v={`${volPct(d.markov.regimes[0].vol)} · ${fixed(d.markov.regimes[0].duration, 0)}d`} />
-              <P k="stressed vol / duration" v={`${volPct(d.markov.regimes[1].vol)} · ${fixed(d.markov.regimes[1].duration, 0)}d`} />
-              <P k="P(stressed) today" v={pc(d.markov.p_stressed, 0)} /><P k="time in stress" v={pc(d.markov.share_stressed, 0)} />
-              <Say>{num(d.markov.p_stressed) && d.markov.p_stressed > 0.5 ? "The filter puts today in the stressed regime." : "The filter puts today in the calm regime."} Regimes last {fixed(d.markov.regimes[0].duration, 0)} and {fixed(d.markov.regimes[1].duration, 0)} days on average.</Say>
-            </> : <div className="dim">Fit failed: {d.markov.error}</div>}
           </Card>
         </div>
 
@@ -283,23 +274,12 @@ export function Models({ product, setProduct }: { product: string; setProduct: (
           </section>
         </div>
 
-        {/* ---------------- regimes + curve */}
-        <div className="two">
-          <section className="panel" style={{ height: 300 }}>
-            <div className="panel-h"><span className="title">Probability of the stressed regime</span><span className="spacer" /><span style={{ textTransform: "none" }}>filtered (real time) and smoothed (hindsight)</span></div>
-            {d.markov.filtered ? <div style={{ flex: 1, minHeight: 0 }}>
-              <TimeChart digits={2} panes={[{ series: [
-                { type: "area", data: d.markov.filtered, color: "#e76624", title: "filtered" },
-                { type: "line", data: d.markov.smoothed ?? [], color: "#6f7883", width: 1, title: "smoothed" },
-              ], hlines: [{ value: 0.5, color: "#4a535e" }] } as TPane]} />
-            </div> : <div className="empty">{d.markov.error}</div>}
-          </section>
-          <CurvePanel d={d} />
-        </div>
+        {/* ---------------- curve */}
+        <CurvePanel d={d} />
 
         <div className="note" style={{ padding: "4px 2px 16px" }}>
-          Models are fitted by maximum likelihood (Merton, GARCH, Markov) or least squares (AR(1), curve) on Yahoo's continuous front-month series with the return on each roll day removed.
-          Simulations are for sizing and risk, not forecasts: the martingale setting keeps the median near today's price on purpose. Parameter uncertainty is not shown and is large for jump and regime models.
+          Models are fitted by maximum likelihood (Merton, GARCH) or least squares (curve) on Yahoo's continuous front-month series with the return on each roll day removed.
+          Simulations are for sizing and risk, not forecasts: the martingale setting keeps the median near today's price on purpose. Parameter uncertainty is not shown and is large for jump models.
         </div>
       </>}
     </div>

@@ -70,7 +70,8 @@ def test_simulation_is_martingale_and_levels_consistent():
         for lv in out["levels"]:
             assert lv["p_touch"] >= lv["p_end_beyond"]  # touching is implied by ending beyond
         assert out["bands"]["p5"][-1] < out["bands"]["p50"][-1] < out["bands"]["p95"][-1]
-    assert [row["key"] for row in a["ranking"]][0] in ("garch", "markov")
+    assert [row["key"] for row in a["ranking"]][0] == "garch"
+    assert "markov" not in a["fits"]
 
 
 def test_curve_fit_recovers_parameters():

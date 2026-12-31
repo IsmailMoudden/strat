@@ -10,8 +10,10 @@ import { Models } from "./views/Models";
 import { Edge } from "./views/Edge";
 import { News } from "./views/News";
 import { Notes } from "./views/Notes";
+import { Desk } from "./views/Desk";
+import { Chat } from "./views/Chat";
 
-export type View = "structure" | "curves" | "monitor" | "models" | "edge" | "news" | "notes";
+export type View = "structure" | "curves" | "monitor" | "models" | "edge" | "news" | "desk" | "chat" | "notes";
 export interface Leg extends LegIn { id: number }
 
 const VIEWS: { id: View; label: string; icon: React.ReactNode }[] = [
@@ -21,6 +23,8 @@ const VIEWS: { id: View; label: string; icon: React.ReactNode }[] = [
   { id: "models", label: "Models", icon: <path d="M3 15 C6 15, 7 5, 10 5 S14 15, 17 15 M3 17 h14" /> },
   { id: "edge", label: "Edge", icon: <path d="M3 16 L7 11 L10 13 L16 5 M12 5 h4 v4" /> },
   { id: "news", label: "News", icon: <path d="M4 4 h12 v12 h-12 z M7 8 h6 M7 11 h6 M7 14 h4" /> },
+  { id: "desk", label: "Desk", icon: <path d="M10 3 l2 4 l4 .5 l-3 3 l.8 4.5 l-3.8 -2 l-3.8 2 l.8 -4.5 l-3 -3 l4 -.5 z" /> },
+  { id: "chat", label: "Chat", icon: <path d="M3 4 h14 v9 h-8 l-4 3 v-3 h-2 z" /> },
   { id: "notes", label: "Data", icon: <path d="M10 3 a7 7 0 1 0 0.01 0 M10 9 v5 M10 6.5 v0.5" /> },
 ];
 
@@ -131,6 +135,8 @@ export function App() {
         {market && view === "models" && <Models product={product} setProduct={setProduct} />}
         {market && view === "edge" && <Edge />}
         {market && view === "news" && <News />}
+        {market && view === "desk" && <Desk ai={ai} />}
+        {market && view === "chat" && <Chat ai={ai} />}
         {market && view === "notes" && <Notes market={market} ai={ai} />}
       </main>
 

@@ -249,7 +249,6 @@ export function Monitor() {
         <span><StatusBadge s="live" /> computed in the lab (Monitor, Models, Edge)</span>
         <span><StatusBadge s="code" /> in the code base, not on a screen yet</span>
         <span><StatusBadge s="next" /> roadmap: free data, model to build</span>
-        <span><StatusBadge s="retired" /> removed after the walk-forward audit (research/model_audit.py)</span>
       </div>
       <div className="lgrid">
         {MODELS.filter((m) => !fam || m.family === fam).map((m) => (
@@ -274,7 +273,6 @@ export function Monitor() {
         And because the legs roll on different days, their front contracts are not always at the usual delivery-month offset (late in the month WTI has moved to the next month while RBOB has not):
         z-scores, percentiles and the seasonal range only use dates at the usual offset, with the window scaled to about a year of them, and when today is not at that offset the
         level is recomputed from the live curve on matching contracts (marked "same-offset level").
-        Models that claimed to say what happens next (OU projection, mean-reversion label from ADF and variance ratio, Hurst, GMM vol regimes, Isolation Forest) were retired after a walk-forward audit found no out-of-sample information in them: see "Retired" in the model library.
         Calendar spreads use one named pair of live contracts (about four years of history each): their z-score uses three months, because over a longer window
         the value mostly reflects the time left to expiry.
       </div>
@@ -283,7 +281,7 @@ export function Monitor() {
 }
 
 function StatusBadge({ s }: { s: Status }) {
-  const m = { live: ["LIVE", "var(--up)"], code: ["IN CODE", "var(--info)"], next: ["ROADMAP", "var(--text-3)"], retired: ["RETIRED", "var(--alert)"] }[s];
+  const m = { live: ["LIVE", "var(--up)"], code: ["IN CODE", "var(--info)"], next: ["ROADMAP", "var(--text-3)"] }[s];
   return <span className="badge" style={{ color: m[1], borderColor: m[1] }}>{m[0]}</span>;
 }
 

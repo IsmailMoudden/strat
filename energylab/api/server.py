@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
 from energylab.ai.tools import _clean
-from energylab.analytics import greek_ladder, payoff_at_expiry, scenario_grid, trade_summary, value_trade
+from energylab.analytics import payoff_profile, scenario_grid, trade_summary, value_trade
 from energylab.contracts import PRODUCTS, future_expiry, option_expiry, parse_contract, year_fraction
 from energylab.instruments import Leg, MarketSnapshot, Trade
 from energylab.lab import DEFAULT_SYMBOLS
@@ -229,14 +229,6 @@ def _trade(body: TradeIn) -> Trade:
     return Trade(name=body.name, legs=body.legs)
 
 
-def _range(trade: Trade, snap: MarketSnapshot, surf: dict) -> float:
-    """Half-width of the spot axis: about 2.5 standard deviations to the last expiry, clamped."""
-    first = trade.legs[0]
-    vol = first.vol or snap.atm_vols.get(first.contract) or 0.35
-    T = max(year_fraction(snap.asof, trade.last_expiry), 7 / 365)
-    return float(np.clip(2.5 * vol * math.sqrt(T), 0.06, 0.6))
-
-
 @app.post("/api/trade/analyze")
 def analyze_trade(body: TradeIn) -> dict:
     trade = _trade(body)
@@ -244,32 +236,8 @@ def analyze_trade(body: TradeIn) -> dict:
     table = value_trade(trade, snap, surf)
     summary = trade_summary(trade, snap, surf)
 
-    w = _range(trade, snap, surf)
-    F0 = snap.forwards[trade.legs[0].contract]
-    strikes = [leg.strike / snap.forwards[leg.contract] - 1 for leg in trade.legs if leg.strike]
-    shifts = np.unique(np.round(np.concatenate([np.linspace(-w, w, 201), [s for s in strikes if abs(s) <= w]]), 10))
-
-    expiry = payoff_at_expiry(trade, snap, shifts, surf)
-    offset = 0.0
-    if summary["pnl_basis"] == "entry":
-        offset = float((expiry["pnl_vs_entry"] - expiry["pnl_vs_mark"]).iloc[0])
-    ladder = greek_ladder(trade, snap, surf, shifts)
-    days_to_first = max((trade.first_expiry - snap.asof).days, 0)
-    mid_days = days_to_first // 2
-    mid = scenario_grid(trade, snap, surf, shifts, (0,), (mid_days,)) if mid_days > 0 else None
-
-    payoff = {
-        "underlying": trade.legs[0].contract,
-        "forward": F0,
-        "x": (F0 * (1 + shifts)).round(6).tolist(),
-        "shift": shifts.tolist(),
-        "expiry": (expiry["pnl"]).round(2).tolist(),
-        "today": (ladder["pnl"] + offset).round(2).tolist(),
-        "mid": None if mid is None else (mid["pnl"] + offset).round(2).tolist(),
-        "mid_days": mid_days,
-        "basis": summary["pnl_basis"],
-        "strikes": sorted({float(leg.strike) for leg in trade.legs if leg.strike and leg.contract == trade.legs[0].contract}),
-    }
+    payoff, ctx = payoff_profile(trade, snap, surf, summary)
+    w, offset, ladder, days_to_first = ctx["w"], ctx["offset"], ctx["ladder"], ctx["days_to_first"]
     ladder_out = {
         "x": payoff["x"],
         **{k: ladder[k].round(4).tolist() for k in ("delta_lots", "gamma", "vega", "theta", "vanna", "volga", "charm")},
@@ -313,7 +281,7 @@ def analyze_trade(body: TradeIn) -> dict:
         "total": _clean(table.iloc[-1].to_dict()),
         "payoff": payoff,
         "ladder": ladder_out,
-        "scenarios": {"spot_shift": spot_s.tolist(), "spot": (F0 * (1 + spot_s)).round(4).tolist(),
+        "scenarios": {"spot_shift": spot_s.tolist(), "spot": (payoff["forward"] * (1 + spot_s)).round(4).tolist(),
                       "vol_shift": list(vol_s), "days": days, "max_days": days_to_first, "pnl": _clean(matrix)},
         "smiles": smiles,
     }
@@ -760,10 +728,6 @@ def _models(symbol: str) -> dict:
         curve["contracts"] = [c for c, t, p in zip(codes, T, F, strict=True) if t > 0 and p > 0]
     hr = st.vol_horse_race(a["returns"])
     g = f["garch"]
-    mk = f["markov"]
-    markov = {"error": mk["error"]} if "error" in mk else {
-        **{k: v for k, v in mk.items() if k not in ("filtered", "smoothed")},
-        "filtered": _series(cut(mk["filtered"]), 3), "smoothed": _series(cut(mk["smoothed"]), 3)}
     rv = stats.realized_vol(px, 20)
     return _clean({
         "symbol": symbol, "name": PRODUCTS[symbol].name, "unit": PRODUCTS[symbol].unit,
@@ -772,7 +736,7 @@ def _models(symbol: str) -> dict:
         "merton": {k: v for k, v in f["merton"].items() if k != "daily"},
         "garch": {**{k: v for k, v in g.items() if k not in ("cond_vol", "std_resid")},
                   "cond_vol": _series(cut(g["cond_vol"]), 4)},
-        "markov": markov, "curve": curve, "rv20": _series(cut(rv), 4),
+        "curve": curve, "rv20": _series(cut(rv), 4),
         "horse": {"rows": hr["rows"], "test_start": hr["test_start"], "n": hr["n"],
                   "series": {k: _series(v.tail(500), 4) for k, v in hr["series"].items()},
                   "realised": _series(hr["realised"].tail(500), 4)},
@@ -892,18 +856,18 @@ def news(q: str = "crude oil OR natural gas OR OPEC OR refinery", days: int = 7,
 
 
 def _ai_available() -> bool:
-    import os
+    from energylab.ai import llm
 
-    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
-        return True
-    return (Path.home() / ".config" / "anthropic").exists()
+    return llm.available()
 
 
 @app.get("/api/ai/status")
 def ai_status() -> dict:
-    from energylab.ai.analyst import MODEL
+    from energylab.ai import llm
 
-    return {"available": _ai_available(), "model": MODEL}
+    p = llm.profile()
+    return {"available": llm.available(), "model": p.model, "provider": p.provider, "hosting": p.hosting,
+            "web": bool(llm.web_tools())}
 
 
 class ParseIn(BaseModel):
@@ -965,6 +929,134 @@ async def ai_analyze(body: AnalyzeIn) -> StreamingResponse:
             kind, data = await queue.get()
             yield f"event: {kind}\ndata: {json.dumps(data, default=str)}\n\n"
             if kind in ("done", "error"):
+                break
+
+    return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+# ---------------------------------------------------------------- analyst desk (agents)
+
+
+class DeskRunIn(BaseModel):
+    mode: Literal["flash", "full"] = "flash"
+    agents: list[str] | None = None
+    language: str = "Français"
+
+
+def _need_ai() -> None:
+    if not _ai_available():
+        raise HTTPException(503, "Claude is not configured: see /api/ai/status and docs/AGENTS.md")
+
+
+@app.post("/api/desk/run")
+def desk_run(body: DeskRunIn) -> dict:
+    from energylab.agents.desk import start_desk
+
+    _need_ai()
+    return {"run_id": start_desk(body.mode, body.agents, body.language)}
+
+
+@app.get("/api/desk/runs")
+def desk_runs(limit: int = 20) -> dict:
+    from energylab.agents.desk import ANALYSTS, list_runs
+
+    return {"runs": list_runs(limit),
+            "analysts": [{"key": a.key, "title": a.title, "focus": a.focus} for a in ANALYSTS.values()]}
+
+
+@app.get("/api/desk/runs/{run_id}")
+def desk_run_detail(run_id: str) -> dict:
+    from energylab.agents.desk import load_run
+
+    if not run_id.replace("-", "").isalnum():
+        raise HTTPException(400, "bad run id")
+    run = load_run(run_id)
+    if run is None:
+        raise HTTPException(404, "unknown run")
+    return run
+
+
+@app.get("/api/desk/latest")
+def desk_latest() -> dict:
+    from energylab.agents.desk import latest_run
+
+    return {"run": latest_run()}
+
+
+# ---------------------------------------------------------------- chat
+
+
+class ChatIn(BaseModel):
+    text: str = Field(min_length=1, max_length=8000)
+
+
+@app.get("/api/chat")
+def chat_list() -> dict:
+    from energylab.ai import chat
+
+    return {"conversations": chat.list_conversations()}
+
+
+@app.post("/api/chat")
+def chat_new() -> dict:
+    from energylab.ai import chat
+
+    c = chat.new_conversation()
+    return {"id": c["id"], "title": c["title"], "display": []}
+
+
+def _conv(conv_id: str) -> dict:
+    from energylab.ai import chat
+
+    try:
+        return chat.load(conv_id)
+    except (KeyError, ValueError) as e:
+        raise HTTPException(404, "unknown conversation") from e
+
+
+@app.get("/api/chat/{conv_id}")
+def chat_get(conv_id: str) -> dict:
+    c = _conv(conv_id)
+    return {"id": c["id"], "title": c["title"], "display": c["display"]}
+
+
+@app.delete("/api/chat/{conv_id}")
+def chat_delete(conv_id: str) -> dict:
+    from energylab.ai import chat
+
+    _conv(conv_id)
+    chat.delete(conv_id)
+    return {"ok": True}
+
+
+@app.post("/api/chat/{conv_id}/message")
+async def chat_message(conv_id: str, body: ChatIn) -> StreamingResponse:
+    """Server-sent events: ``text`` deltas, ``tool`` steps, ``block`` (payoff, equity, table, timeseries),
+    then ``done`` or ``error``."""
+    from energylab.ai import chat
+
+    _need_ai()
+    _conv(conv_id)
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue = asyncio.Queue()
+
+    def emit(kind: str, data: dict) -> None:
+        loop.call_soon_threadsafe(queue.put_nowait, (kind, data))
+
+    def run() -> None:
+        try:
+            chat.chat_turn(conv_id, body.text, emit)
+        except Exception as e:  # noqa: BLE001
+            emit("error", {"message": f"{type(e).__name__}: {e}"})
+            emit("done", {"stop_reason": "error"})
+
+    threading.Thread(target=run, daemon=True).start()
+
+    async def stream():
+        while True:
+            kind, data = await queue.get()
+            yield f"event: {kind}\ndata: {json.dumps(data, default=str)}\n\n"
+            if kind == "done":
                 break
 
     return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})

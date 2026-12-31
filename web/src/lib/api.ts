@@ -222,11 +222,6 @@ export interface GarchFit {
   long_run_vol: number; current_vol: number; term: { days: number[]; inst: number[]; avg: number[] };
   cond_vol: Series; aic: number;
 }
-export interface MarkovFit {
-  error?: string;
-  regimes?: { mean: number; vol: number; stay: number; duration: number | null }[];
-  p_stressed?: number; share_stressed?: number; filtered?: Series; smoothed?: Series;
-}
 export interface CurveFit {
   spot: number; kappa: number; half_life_years: number; long_run: number | null; seasonal_amp_pct: number | null;
   rmse_pct: number; T: number[]; market: number[]; fit: number[]; grid: number[]; grid_fit: number[]; contracts: string[];
@@ -238,7 +233,7 @@ export interface ModelsOut {
   gbm: { mu: number; sigma: number };
   t: { nu: number; sigma: number; kurtosis: number; skew: number };
   merton: { mu: number; sigma: number; lambda: number; jump_mean: number; jump_std: number; jump_share: number; total_vol: number };
-  garch: GarchFit; markov: MarkovFit; curve: CurveFit | null; rv20: Series;
+  garch: GarchFit; curve: CurveFit | null; rv20: Series;
   horse: { rows: HorseRow[]; test_start: string; n: number; series: Record<string, Series>; realised: Series };
 }
 export interface SimOut {
@@ -287,6 +282,70 @@ export async function streamAnalysis(
   signal?: AbortSignal,
 ): Promise<void> {
   const r = await fetch("/api/ai/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+  if (!r.ok || !r.body) {
+    let msg = `${r.status}`;
+    try { msg = (await r.json()).detail ?? msg; } catch { /* noop */ }
+    throw new Error(msg);
+  }
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i: number;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      const chunk = buf.slice(0, i);
+      buf = buf.slice(i + 2);
+      const ev = /event: (.*)/.exec(chunk)?.[1] ?? "message";
+      const data = /data: (.*)/s.exec(chunk)?.[1];
+      if (data) on(ev, JSON.parse(data));
+    }
+  }
+}
+
+// ---------------------------------------------------------------- desk agents & chat
+
+export interface Block { id: string; kind: "payoff" | "equity" | "table" | "timeseries"; title: string; data: any }
+export interface DeskSignal { market: string; direction: string; horizon: string; conviction: number; why: string; evidence: string[]; invalidation: string }
+export interface DeskStrategy { name: string; kind: "option_structure" | "systematic_rule" | "discretionary"; rationale: string; structure_json: string | null; signal_spec_json: string | null; test_result: string; chart_ids: string[] }
+export interface DeskBrief {
+  agent: string; title: string; headline: string; stance: string; signals: DeskSignal[]; strategies: DeskStrategy[];
+  debrief: string; sources: string[]; blocks: Block[]; usage?: { input_tokens: number; output_tokens: number }; finished?: string;
+}
+export interface DeskSummary { headline: string; takeaways: string[]; disagreements: string[]; top_ideas: string[]; risks_today: string[] }
+export interface DeskRun {
+  run_id: string; mode: "flash" | "full"; status: "running" | "done" | "failed"; started: string; finished: string | null;
+  agents: string[]; language: string; provider: string; model: string;
+  progress: { t: string; agent: string; text: string }[]; briefs: DeskBrief[]; summary: DeskSummary | null;
+  errors: { agent: string; message: string }[];
+}
+export interface DeskRunRow { run_id: string; mode: string; status: string; started: string; finished: string | null; agents: string[]; headline: string | null }
+export interface ChatPart { type: "text"; text: string }
+export interface ChatToolPart { type: "tool"; name: string; label: string }
+export interface ChatBlockPart { type: "block"; block: Block }
+export type AssistantPart = ChatPart | ChatToolPart | ChatBlockPart;
+export type ChatDisplay =
+  | { role: "user"; text: string; t?: string }
+  | { role: "assistant"; parts: AssistantPart[]; stop_reason?: string | null; model?: string; usage?: { input_tokens: number; output_tokens: number }; t?: string };
+export interface ChatConv { id: string; title: string; display: ChatDisplay[] }
+
+export const agents = {
+  status: () => req<{ available: boolean; model: string; provider: string; hosting: string; web: boolean }>("/api/ai/status"),
+  runs: () => req<{ runs: DeskRunRow[]; analysts: { key: string; title: string; focus: string }[] }>("/api/desk/runs"),
+  run: (id: string) => req<DeskRun>(`/api/desk/runs/${id}`),
+  start: (mode: "flash" | "full", language: string, agentKeys?: string[]) =>
+    req<{ run_id: string }>("/api/desk/run", { method: "POST", body: JSON.stringify({ mode, language, agents: agentKeys }) }),
+  chats: () => req<{ conversations: { id: string; title: string; updated: string | null }[] }>("/api/chat"),
+  newChat: () => req<ChatConv>("/api/chat", { method: "POST" }),
+  chat: (id: string) => req<ChatConv>(`/api/chat/${id}`),
+  deleteChat: (id: string) => req<{ ok: boolean }>(`/api/chat/${id}`, { method: "DELETE" }),
+};
+
+/** POST and read a server-sent event stream, calling `on(event, data)` for each event. */
+export async function streamPost(path: string, body: unknown, on: (event: string, data: any) => void, signal?: AbortSignal): Promise<void> {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
   if (!r.ok || !r.body) {
     let msg = `${r.status}`;
     try { msg = (await r.json()).detail ?? msg; } catch { /* noop */ }

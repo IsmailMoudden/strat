@@ -483,12 +483,8 @@ def analyse(px: pd.Series, symbol: str | None = None) -> dict:
     r10 = r.tail(2520)
     fits = {"gbm": fit_gbm(r10), "t": fit_student_t(r10), "merton": fit_merton(r10),
             "garch": fit_garch(r10)}
-    try:
-        fits["markov"] = fit_markov(r10)
-    except Exception as exc:  # noqa: BLE001 - optimiser failures should not hide the other models
-        fits["markov"] = {"error": str(exc)}
-    names = {"gbm": "Normal (GBM)", "t": "Student-t", "merton": "Merton jump-diffusion", "garch": "GARCH(1,1)",
-             "markov": "Markov switching (2 states)"}
+    # Markov switching (fit_markov) is left out: its walk-forward test was inconclusive (docs/MODEL_AUDIT.md).
+    names = {"gbm": "Normal (GBM)", "t": "Student-t", "merton": "Merton jump-diffusion", "garch": "GARCH(1,1)"}
     table = [{"model": names[k], "key": k, "loglik": fits[k]["loglik"], "aic": fits[k]["aic"],
               "bic": fits[k]["bic"], "k": fits[k]["k"]}
              for k in names if "aic" in fits[k]]
