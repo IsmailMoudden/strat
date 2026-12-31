@@ -84,9 +84,58 @@ mensuel.
 - **Verdict : à jeter comme stratégie saisonnière.** À garder comme lecture de marché : la courbe RB-HO price
   correctement la saison, et la vraie question est le risque de choc sur le diesel.
 
+## 1b. Short vol avec ailes payantes (`research/short_vol_wings.py`)
+**Setup** : straddle ATM à 21 jours vendu à OVX − 0,5 point, delta-hedgé chaque jour (Black-76, coût de hedge de
+2 pb). Variante iron fly : on achète en plus des ailes 25 delta, payées OVX + w + 0,5 point, avec w = 2, 4 ou 6.
+P&L en % du prix du future.
+
+| Structure | Règle | Moyenne/trade | Gagnants | t (HAC) | Sharpe | Pire trade |
+|---|---|---|---|---|---|---|
+| Straddle delta-hedgé | toujours | +0,71 % | 69 % | 5,9 | 0,97 | −22,9 % (avril 2020) |
+| Straddle delta-hedgé | réalisée en baisse | +0,84 % | 72 % | 5,9 | 0,86 | −15,0 % |
+| Iron fly, w = 2 | toujours | −0,38 % | 31 % | −6,4 | −0,86 | — |
+| Iron fly, w = 4 / 6 | toujours | −0,72 / −1,04 % | 25 / 20 % | — | −1,6 / −2,2 | — |
+
+- **Les ailes 25 delta tuent la stratégie, même à +2 points.** La protection coûte plus qu'elle ne rapporte. C'est
+  cohérent avec la fiche 03-f2 (Bouchouev-Johnson) : ce sont les ailes qui portent la plus grosse prime, donc les
+  acheter revient à payer cette prime. Le risque de queue se gère par le sizing (prévision OVX du test 2) plutôt
+  qu'avec des ailes.
+- **Le straddle delta-hedgé semble fort, mais le point clé est l'écart entre l'OVX et la vraie vol ATM des
+  options CL.**
+
+  | Vol vendue sous l'OVX | 0,5 pt | 1,5 pt | 2,5 pts | 3,5 pts |
+  |---|---|---|---|---|
+  | Moyenne par trade | +0,71 % | +0,48 % | +0,25 % | +0,02 % |
+  | Sharpe | 0,97 | 0,65 | 0,34 | 0,03 |
+
+  L'OVX suit la méthodologie VIX (variance « model-free », skew inclus), donc il est **structurellement au-dessus de
+  la vol ATM**, d'environ 1 à 3 points [à vérifier]. L'edge du straddle peut tenir entièrement dans cet écart.
+- **Verdict : non conclusif.** On ne peut pas trancher sans vraie vol ATM CL (CME CVOL, payant). L'archive
+  quotidienne des chaînes USO, ou un accès CVOL, est indispensable pour aller plus loin.
+- La comparaison avec le test 1 (variance swap à l'OVX, P&L moyen nul) est, elle, cohérente : l'OVX est un strike
+  de variance, et à ce prix la prime ne paie pas en moyenne.
+
+## 4. Pics de risque géopolitique pétrole (AI-GPR) (`research/gpr_oil.py`)
+**Événements** : la moyenne 5 jours de GPR_OIL, décalée d'un jour, passe au-dessus de son 95e centile sur 1 an.
+Au plus un événement tous les 21 jours. On compte 127 événements entre 1983 et 2026 : 60 « menaces » et
+67 « actes ».
+
+- **Aucun effet de prix**, ni avant ni après l'événement :
+  - Menaces : rendement excédentaire après 1, 5, 10 et 21 jours entre −0,4 et 0 %, avec |t| < 0,3.
+  - Actes : entre −0,8 et +0,6 %, avec |t| < 0,8.
+  - Run-up sur les 5 jours précédents : environ 0.
+
+  Holm = 1 partout. **Le « fade des menaces » n'existe pas dans ces données.**
+- **Vol** : la vol réalisée monte d'environ +1 point après les événements, surtout après les actes (+1,5). Mais le
+  GPR n'améliore pas la prévision de vol hors échantillon : R² OOS de −0,02 face à l'OVX seul, et de −0,03 face au
+  HAR seul. L'OVX contient déjà l'information.
+- Le short vol pratiqué sur les jours d'événement ne fait pas mieux que les autres jours.
+- **Verdict : à jeter comme signal de trading pétrole.** L'indice reste utile pour la narration de marché, pas
+  pour la prévision.
+
 ## Prochaines étapes
 1. Ajouter « OVX débiaisé » dans `vol_models.py` et au monitor (test 2 → production de recherche).
-2. Short vol : modéliser le coût réel des ailes et archiver chaque jour les chaînes USO pour pouvoir tester sur de
-   vraies options.
-3. Volume de news via les ngrams GDELT, puis AI-GPR comme filtre de régime (fiches 04-f3, f4).
+2. Short vol : c'est fait (1b), et le blocage est la donnée. Il faut archiver chaque jour les chaînes USO, ou
+   obtenir la CVOL CME, pour mesurer l'écart entre l'OVX et la vol ATM.
+3. Volume de news via les ngrams GDELT. Le test AI-GPR est fait (4) et son résultat est nul.
 4. Priorité moyenne : carry, pente de courbe et COT sur séries rollées (fiches 01-f1, f2, f7). Le socle est prêt.

@@ -91,3 +91,14 @@ def test_holm_and_oos_r2():
     assert ev.oos_r2(y, y, y * 0) == 1.0
     t = ev.mean_test(np.r_[np.ones(50), np.ones(50) * 3])
     assert t["mean"] == 2.0 and t["t"] > 10
+
+
+def test_ai_gpr_parse():
+    from energylab.data.gpr import parse_csv
+    df = parse_csv("Date,GPR_OIL,GPR_OIL_THREATS\n2026-11-29,250.36,97.27\n2026-11-30,595.9,740.89\n")
+    assert df.loc["2026-11-30", "GPR_OIL_THREATS"] == 740.89 and df.index.name == "date"
+
+
+def test_25_delta_strikes():
+    from research.short_vol_wings import check_strikes
+    check_strikes()

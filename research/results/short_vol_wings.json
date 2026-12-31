@@ -1,0 +1,129 @@
+{
+  "results": {
+    "straddle|always": {
+      "per_trade_mean_pct": 0.709,
+      "per_trade_median_pct": 0.815,
+      "win_rate": 0.688,
+      "t_hac": 5.87,
+      "p": 0.0,
+      "sharpe_monthly": 0.97,
+      "worst_trade_pct": -22.88,
+      "periods": {
+        "2007-05..2014-06": 0.818,
+        "2014-07..2020-12": 0.102,
+        "2021-01..2026-12": 1.244
+      },
+      "holm_p": 0.0
+    },
+    "straddle|rv_falling": {
+      "per_trade_mean_pct": 0.841,
+      "per_trade_median_pct": 0.876,
+      "win_rate": 0.719,
+      "t_hac": 5.89,
+      "p": 0.0,
+      "sharpe_monthly": 0.86,
+      "worst_trade_pct": -14.99,
+      "periods": {
+        "2007-05..2014-06": 0.862,
+        "2014-07..2020-12": 0.412,
+        "2021-01..2026-12": 1.258
+      },
+      "holm_p": 0.0
+    },
+    "iron_fly_w2|always": {
+      "per_trade_mean_pct": -0.383,
+      "per_trade_median_pct": -0.539,
+      "win_rate": 0.313,
+      "t_hac": -6.43,
+      "p": 0.0,
+      "sharpe_monthly": -0.86,
+      "worst_trade_pct": -54.7,
+      "periods": {
+        "2007-05..2014-06": -0.41,
+        "2014-07..2020-12": -0.61,
+        "2021-01..2026-12": -0.1
+      },
+      "holm_p": 0.0
+    },
+    "iron_fly_w2|rv_falling": {
+      "per_trade_mean_pct": -0.277,
+      "per_trade_median_pct": -0.495,
+      "win_rate": 0.329,
+      "t_hac": -4.36,
+      "p": 0.0,
+      "sharpe_monthly": -0.49,
+      "worst_trade_pct": -10.39,
+      "periods": {
+        "2007-05..2014-06": -0.4,
+        "2014-07..2020-12": -0.402,
+        "2021-01..2026-12": 0.002
+      },
+      "holm_p": 0.0
+    },
+    "iron_fly_w4|always": {
+      "per_trade_mean_pct": -0.715,
+      "per_trade_median_pct": -0.85,
+      "win_rate": 0.251,
+      "t_hac": -11.49,
+      "p": 0.0,
+      "sharpe_monthly": -1.57,
+      "worst_trade_pct": -54.19,
+      "periods": {
+        "2007-05..2014-06": -0.739,
+        "2014-07..2020-12": -0.948,
+        "2021-01..2026-12": -0.43
+      },
+      "holm_p": 0.0
+    },
+    "iron_fly_w4|rv_falling": {
+      "per_trade_mean_pct": -0.601,
+      "per_trade_median_pct": -0.812,
+      "win_rate": 0.263,
+      "t_hac": -8.9,
+      "p": 0.0,
+      "sharpe_monthly": -0.98,
+      "worst_trade_pct": -10.88,
+      "periods": {
+        "2007-05..2014-06": -0.728,
+        "2014-07..2020-12": -0.728,
+        "2021-01..2026-12": -0.316
+      },
+      "holm_p": 0.0
+    },
+    "iron_fly_w6|always": {
+      "per_trade_mean_pct": -1.037,
+      "per_trade_median_pct": -1.153,
+      "win_rate": 0.205,
+      "t_hac": -15.96,
+      "p": 0.0,
+      "sharpe_monthly": -2.2,
+      "worst_trade_pct": -53.68,
+      "periods": {
+        "2007-05..2014-06": -1.057,
+        "2014-07..2020-12": -1.276,
+        "2021-01..2026-12": -0.751
+      },
+      "holm_p": 0.0
+    },
+    "iron_fly_w6|rv_falling": {
+      "per_trade_mean_pct": -0.916,
+      "per_trade_median_pct": -1.119,
+      "win_rate": 0.218,
+      "t_hac": -12.61,
+      "p": 0.0,
+      "sharpe_monthly": -1.37,
+      "worst_trade_pct": -11.35,
+      "periods": {
+        "2007-05..2014-06": -1.045,
+        "2014-07..2020-12": -1.043,
+        "2021-01..2026-12": -0.628
+      },
+      "holm_p": 0.0
+    }
+  },
+  "sample": [
+    "2007-05-10",
+    "2026-12-29"
+  ],
+  "notes": "P&L in % of futures price per 21-day trade, delta-hedged daily, ATM sold at OVX-0.5, 25d wings bought at OVX+w+0.5; OVX is USO implied, a proxy for CL options"
+}
